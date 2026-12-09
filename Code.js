@@ -40,8 +40,6 @@ function onOpen() {
     .addSeparator()
     .addItem("⚡ Sync Selected Row(s) to Firebase", "menuSyncSelectedRowsToFirebase")
     .addSeparator()
-    .addItem("👥 Sync Users to Firebase", "menuSyncUsersToFirebase")
-    .addSeparator()
     .addItem("Run Consultation Visited Sync", "menuRunConsultationVisitedSync")
     .addToUi();
 }
@@ -267,190 +265,6 @@ function menuSyncSelectedRowsToFirebase() {
   } else if (successCount === 0) {
     ui.alert("No valid leads found in the selected rows to update.");
   }
-}
-
-/**
- * Syncs the entire "Users" sheet tab to Firebase Firestore.
- * Updates user records (roles, status, passwords, email, next monday, lead flow)
- * and syncs active assignees to config/leadAssignment for round-robin lead distribution.
- *
- * Can be clicked via:
- * 1. Sheet Menu: CRM Admin -> 👥 Sync Users to Firebase
- * 2. Clickable Drawing / Button on Users tab (Assign script: menuSyncUsersToFirebase or syncUsersToFirebase)
- */
-function menuSyncUsersToFirebase() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const ui = SpreadsheetApp.getUi();
-
-  try {
-    if (ss) ss.toast("⏳ Reading 'Users' tab and preparing Firebase sync...", "CRM Admin", 5);
-
-    let sheet = ss ? ss.getSheetByName("Users") : null;
-    if (!sheet) {
-      try {
-        sheet = SpreadsheetApp.openById("1fiqGa4nRkSkun-nffI_QVtFQG4o4ubJGXkMIcEprI1k").getSheetByName("Users");
-      } catch (err) {
-        Logger.log("Could not open spreadsheet by ID: " + err);
-      }
-    }
-
-    if (!sheet) {
-      ui.alert("⚠️ Could not find the 'Users' sheet tab in this spreadsheet.");
-      return;
-    }
-
-    const lastRow = sheet.getLastRow();
-    const lastCol = sheet.getLastColumn();
-    if (lastRow < 2) {
-      ui.alert("⚠️ The 'Users' sheet does not contain any data rows (Row 2 onwards).");
-      return;
-    }
-
-    const allData = sheet.getRange(1, 1, lastRow, Math.max(lastCol, 7)).getValues();
-    const rawHeaders = allData[0] || [];
-    const headers = rawHeaders.map(function(h) {
-      return String(h || "").trim().toLowerCase();
-    });
-
-    // Helper to find column index with keyword fallback
-    function findCol(keywords, defaultIdx) {
-      for (let k = 0; k < keywords.length; k++) {
-        const kw = keywords[k].toLowerCase();
-        for (let c = 0; c < headers.length; c++) {
-          if (headers[c].indexOf(kw) !== -1) return c;
-        }
-      }
-      return defaultIdx;
-    }
-
-    const usernameCol = findCol(["username", "user", "name"], 0);
-    const passwordCol = findCol(["password", "pass"], 1);
-    const permissionCol = findCol(["permission", "role", "designation"], 2);
-    const statusCol = findCol(["status", "state"], 3);
-    const mondayCol = findCol(["next monday", "monday"], 4);
-    const leadFlowCol = findCol(["lead flow", "leadflow", "flow"], 5);
-    const emailCol = findCol(["email id", "email", "mail"], 6);
-
-    const users = [];
-    const activeAssignees = [];
-    const mondayEligibleAssignees = [];
-    const allUsersStatus = [];
-
-    for (let i = 1; i < allData.length; i++) {
-      const row = allData[i];
-      const username = String(row[usernameCol] || "").trim();
-      if (!username) continue;
-
-      const plainPassword = String(row[passwordCol] || "").trim();
-      let permission = String(row[permissionCol] || "").trim() || "CRM Executive";
-      if (permission.indexOf("@") !== -1 || (plainPassword && permission === plainPassword)) {
-        permission = "CRM Executive";
-      }
-
-      const status = String(row[statusCol] || "").trim() || "Inactive";
-      const nextMonday = String(row[mondayCol] || "").trim();
-      const leadFlow = row[leadFlowCol] !== undefined ? String(row[leadFlowCol]).trim() : "";
-      const email = String(row[emailCol] || "").trim();
-
-      const userObj = {
-        username: username,
-        password: plainPassword,
-        permission: permission,
-        status: status,
-        nextMonday: nextMonday,
-        leadFlow: leadFlow,
-        email: email
-      };
-
-      users.push(userObj);
-      allUsersStatus.push({ username: username, status: status });
-
-      if (status.toLowerCase() === "active") {
-        if (activeAssignees.indexOf(username) === -1) {
-          activeAssignees.push(username);
-        }
-        if (nextMonday.toLowerCase() === "coming") {
-          if (mondayEligibleAssignees.indexOf(username) === -1) {
-            mondayEligibleAssignees.push(username);
-          }
-        }
-      }
-    }
-
-    if (users.length === 0) {
-      ui.alert("⚠️ No valid users found in the 'Users' sheet tab.");
-      return;
-    }
-
-    let actor = "sheet_button";
-    try {
-      const currentEmail = Session.getActiveUser().getEmail();
-      if (currentEmail) actor = currentEmail;
-    } catch (e) {
-      // ignore
-    }
-
-    const payload = {
-      activeAssignees: activeAssignees,
-      mondayEligibleAssignees: mondayEligibleAssignees,
-      allUsersStatus: allUsersStatus,
-      users: users,
-      usersSnapshot: users,
-      source: "google_sheet_users_button",
-      syncedBy: actor
-    };
-
-    if (ss) ss.toast("⚡ Syncing " + users.length + " user(s) to Firebase...", "CRM Admin", 10);
-
-    let response;
-    try {
-      response = crmApiProxy("/admin/sync-users", "POST", JSON.stringify(payload));
-    } catch (apiErr) {
-      Logger.log("/admin/sync-users error, trying /admin/sync-assignees fallback: " + apiErr);
-      response = crmApiProxy("/admin/sync-assignees", "POST", JSON.stringify(payload));
-    }
-
-    if (ss) {
-      ss.toast(
-        "✅ " + users.length + " user(s) successfully synced to Firebase!",
-        "CRM Admin",
-        6
-      );
-    }
-
-    const activeListStr = activeAssignees.length ? activeAssignees.join(", ") : "(None)";
-    const mondayListStr = mondayEligibleAssignees.length ? mondayEligibleAssignees.join(", ") : "(None)";
-
-    ui.alert(
-      "👥 Users Synced Successfully",
-      "✅ The 'Users' sheet tab has been synced to Firebase!\n\n" +
-      "• Total Users Processed: " + users.length + "\n" +
-      "• Active Assignees (" + activeAssignees.length + "): " + activeListStr + "\n" +
-      "• Monday Eligible (" + mondayEligibleAssignees.length + "): " + mondayListStr + "\n\n" +
-      "Firebase Firestore 'users' documents (status, permissions, password hashes, email, next monday, lead flow) and round-robin lead assignment pool have been updated.",
-      ui.ButtonSet.OK
-    );
-
-    Logger.log("menuSyncUsersToFirebase success: " + JSON.stringify(response));
-    return response;
-  } catch (err) {
-    const errorMsg = String(err && err.message ? err.message : err);
-    Logger.log("menuSyncUsersToFirebase error: " + errorMsg);
-    ui.alert(
-      "❌ User Sync Failed",
-      "Failed to sync users to Firebase:\n\n" + errorMsg +
-      "\n\nPlease ensure Script Properties CRM_API_BASE_URL and CRM_API_TOKEN are configured.",
-      ui.ButtonSet.OK
-    );
-    throw err;
-  }
-}
-
-/**
- * Assignable function alias for sheets button/drawing.
- */
-function syncUsersToFirebase() {
-  return menuSyncUsersToFirebase();
 }
 
 /**
@@ -1225,82 +1039,25 @@ function consultationLog(lead) {
 }
 
 function syncAssignmentUsersToFirestoreConfig() {
-  let sheet = SpreadsheetApp.getActiveSpreadsheet() ? SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Users") : null;
-  if (!sheet) {
-    try {
-      sheet = SpreadsheetApp.openById("1fiqGa4nRkSkun-nffI_QVtFQG4o4ubJGXkMIcEprI1k").getSheetByName("Users");
-    } catch (err) {
-      Logger.log("syncAssignmentUsersToFirestoreConfig error opening sheet: " + err);
-    }
-  }
+  const sheet = SpreadsheetApp.openById("1fiqGa4nRkSkun-nffI_QVtFQG4o4ubJGXkMIcEprI1k").getSheetByName("Users");
   if (!sheet) throw new Error("Users sheet not found.");
 
-  const allData = sheet.getDataRange().getValues();
-  if (allData.length < 2) return { success: false, message: "No data" };
-
-  const rawHeaders = allData[0] || [];
-  const headers = rawHeaders.map(function(h) {
-    return String(h || "").trim().toLowerCase();
-  });
-
-  function findCol(keywords, defaultIdx) {
-    for (let k = 0; k < keywords.length; k++) {
-      const kw = keywords[k].toLowerCase();
-      for (let c = 0; c < headers.length; c++) {
-        if (headers[c].indexOf(kw) !== -1) return c;
-      }
-    }
-    return defaultIdx;
-  }
-
-  const usernameCol = findCol(["username", "user", "name"], 0);
-  const passwordCol = findCol(["password", "pass"], 1);
-  const permissionCol = findCol(["permission", "role", "designation"], 2);
-  const statusCol = findCol(["status", "state"], 3);
-  const mondayCol = findCol(["next monday", "monday"], 4);
-  const leadFlowCol = findCol(["lead flow", "leadflow", "flow"], 5);
-  const emailCol = findCol(["email id", "email", "mail"], 6);
-
-  const users = [];
+  const userData = sheet.getDataRange().getValues();
   const activeAssignees = [];
   const mondayEligibleAssignees = [];
   const allUsersStatus = [];
 
-  for (let i = 1; i < allData.length; i++) {
-    const row = allData[i];
-    const username = String(row[usernameCol] || "").trim();
-    if (!username) continue;
+  for (let i = 1; i < userData.length; i++) {
+    const row = userData[i];
+    const username = String(row[0] || "").trim();
+    const status = String(row[3] || "").trim();
+    const nextMonday = String(row[4] || "").trim();
 
-    const plainPassword = String(row[passwordCol] || "").trim();
-    let permission = String(row[permissionCol] || "").trim() || "CRM Executive";
-    if (permission.indexOf("@") !== -1 || (plainPassword && permission === plainPassword)) {
-      permission = "CRM Executive";
-    }
-
-    const status = String(row[statusCol] || "").trim() || "Inactive";
-    const nextMonday = String(row[mondayCol] || "").trim();
-    const leadFlow = row[leadFlowCol] !== undefined ? String(row[leadFlowCol]).trim() : "";
-    const email = String(row[emailCol] || "").trim();
-
-    const userObj = {
-      username: username,
-      password: plainPassword,
-      permission: permission,
-      status: status,
-      nextMonday: nextMonday,
-      leadFlow: leadFlow,
-      email: email
-    };
-
-    users.push(userObj);
-    allUsersStatus.push({ username: username, status: status });
-
-    if (status.toLowerCase() === "active") {
-      if (activeAssignees.indexOf(username) === -1) {
+    if (username) {
+      allUsersStatus.push({ username, status });
+      if (status === "Active") {
         activeAssignees.push(username);
-      }
-      if (nextMonday.toLowerCase() === "coming") {
-        if (mondayEligibleAssignees.indexOf(username) === -1) {
+        if (nextMonday === "Coming") {
           mondayEligibleAssignees.push(username);
         }
       }
@@ -1310,19 +1067,10 @@ function syncAssignmentUsersToFirestoreConfig() {
   const payload = {
     activeAssignees: activeAssignees,
     mondayEligibleAssignees: mondayEligibleAssignees,
-    allUsersStatus: allUsersStatus,
-    users: users,
-    usersSnapshot: users,
-    source: "sheet_onedit_users_sync",
-    syncedBy: "sheet_trigger"
+    allUsersStatus: allUsersStatus
   };
 
-  try {
-    return crmApiProxy("/admin/sync-users", "POST", JSON.stringify(payload));
-  } catch (apiErr) {
-    Logger.log("syncAssignmentUsersToFirestoreConfig fallback: " + apiErr);
-    return crmApiProxy("/admin/sync-assignees", "POST", JSON.stringify(payload));
-  }
+  return crmApiProxy("/admin/sync-assignees", "POST", JSON.stringify(payload));
 }
 
 /**
@@ -2385,7 +2133,13 @@ function addNewLeadDataFormSheets() {
   syncFbAdsSourceType_();
 }
 
-/** Enforce fb_ads -> Paid for existing rows and each newly imported/edited row. */
+/**
+ * Source Type (AT) rules, applied to existing rows and each newly imported/edited row:
+ *  Paid    - AdSetName fb_ads; Z contains Ads / Flexi Funnel / Gallabox;
+ *            H contains Flexi Funnel / Gallabox; AV contains stick-on / hair-loss;
+ *            AX is a landing page (any value other than Main Website).
+ *  Organic - Z contains Google or AX is Main Website (only when no Paid rule matched).
+ */
 function syncFbAdsSourceType_(sheet, firstRow, rowCount) {
   sheet = sheet || SpreadsheetApp.openById("1fiqGa4nRkSkun-nffI_QVtFQG4o4ubJGXkMIcEprI1k").getSheetByName("Leads Data");
   if (!sheet || sheet.getLastRow() < 2) return;
@@ -2395,21 +2149,46 @@ function syncFbAdsSourceType_(sheet, firstRow, rowCount) {
   var adsetColumn = headers.indexOf("adsetname") + 1;
   var sourceColumn = headers.indexOf("source type") + 1;
   if (!adsetColumn || !sourceColumn) throw new Error("Leads Data requires AdSetName and Source Type headers.");
+  var platformColumn = headers.indexOf("platform") + 1;              // H
+  var heardColumn = headers.indexOf("how did you hear about us?") + 1; // Z
+  var funnelColumn = headers.indexOf("funnel") + 1;                  // AV
+  var landingColumn = headers.indexOf("landing page") + 1;           // AX
   var start = Math.max(2, firstRow || 2);
   var end = rowCount === undefined ? sheet.getLastRow() : Math.min(sheet.getLastRow(), firstRow + rowCount - 1);
   if (end < start) return;
   var count = end - start + 1;
-  var adsets = sheet.getRange(start, adsetColumn, count, 1).getValues();
-  var sources = sheet.getRange(start, sourceColumn, count, 1).getValues();
-  var targets = [];
+  var readCol = function (col) { return col ? sheet.getRange(start, col, count, 1).getValues() : null; };
+  var adsets = readCol(adsetColumn);
+  var sources = readCol(sourceColumn);
+  var platforms = readCol(platformColumn);
+  var heard = readCol(heardColumn);
+  var funnels = readCol(funnelColumn);
+  var landings = readCol(landingColumn);
+  var cell = function (arr, i) { return arr ? String(arr[i][0]).trim() : ""; };
+  var paid = [], organic = [];
   for (var i = 0; i < count; i++) {
-    if (String(adsets[i][0]).trim().toLowerCase() === "fb_ads" && sources[i][0] !== "Paid") {
-      targets.push(sheet.getRange(start + i, sourceColumn).getA1Notation());
+    var current = String(sources[i][0]).trim();
+    var z = cell(heard, i);
+    var landing = cell(landings, i);
+    var mainWebsite = /^main website/i.test(landing);
+    var want = "";
+    if ((landing && !mainWebsite) ||
+        cell(adsets, i).toLowerCase() === "fb_ads" ||
+        /ads|flexi funnel|gallabox/i.test(z) ||
+        /flexi funnel|gallabox/i.test(cell(platforms, i)) ||
+        /stick.?on|hair.?loss/i.test(cell(funnels, i))) {
+      want = "Paid";
+    } else if (/google/i.test(z) || mainWebsite) {
+      want = "Organic";
     }
+    if (!want || current === want) continue;
+    (want === "Paid" ? paid : organic).push(sheet.getRange(start + i, sourceColumn).getA1Notation());
   }
-  for (var offset = 0; offset < targets.length; offset += 500) {
-    sheet.getRangeList(targets.slice(offset, offset + 500)).setValue("Paid");
-  }
+  [[paid, "Paid"], [organic, "Organic"]].forEach(function (pair) {
+    for (var offset = 0; offset < pair[0].length; offset += 500) {
+      sheet.getRangeList(pair[0].slice(offset, offset + 500)).setValue(pair[1]);
+    }
+  });
 }
 
 /**

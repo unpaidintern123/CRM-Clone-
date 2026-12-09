@@ -8,1407 +8,1027 @@
 
     <title>CRM Dashboard - American Hairline</title>
     <style>
+        /* ======================================================================
+           Person Dashboard — analytics workspace
+           Layout: fixed nav rail + command bar + scrolling report canvas.
+           ====================================================================== */
+
+        :root {
+            --nav-top:      #0d2f63;
+            --nav-bot:      #071d42;
+            --nav-ink:      #9fb3d4;
+            --nav-ink-dim:  #6b84ab;
+
+            --bg:           #eff3f8;
+            --surface:      #ffffff;
+            --surface-2:    #f6f9fc;
+            --surface-3:    #eef3f9;
+            --line:         #e1e8f0;
+            --line-soft:    #edf1f7;
+
+            --ink:          #10243e;
+            --ink-2:        #4a6382;
+            --ink-3:        #8ba0ba;
+
+            --accent:       #1668c1;
+            --accent-2:     #118dff;
+            --accent-soft:  #e8f1fc;
+
+            --good:         #0f7b55;
+            --good-soft:    #e4f5ee;
+            --warn:         #b8690a;
+            --warn-soft:    #fdf2e0;
+            --bad:          #c4314b;
+            --bad-soft:     #fbe9ec;
+
+            --k1: #118dff;
+            --k2: #12239e;
+            --k3: #e66c37;
+            --k4: #0f7b55;
+            --k5: #6b007b;
+            --k6: #c4314b;
+            --k7: #744ec2;
+
+            --r:    10px;
+            --r-lg: 14px;
+
+            --sh:   0 1px 2px rgba(16, 36, 62, .06);
+            --sh-2: 0 1px 3px rgba(16, 36, 62, .08), 0 10px 28px -16px rgba(16, 36, 62, .28);
+        }
+
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Segoe UI', 'Inter', Tahoma, Geneva, Verdana, sans-serif;
         }
 
         body {
             display: flex;
             height: 100vh;
             overflow: hidden;
-            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            background: var(--bg);
+            color: var(--ink);
+            -webkit-font-smoothing: antialiased;
         }
 
-        /* Left Navigation */
+        .hide { display: none !important; }
+
+        .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+        /* ------------------------------------------------------------ nav rail */
         .sidebar {
-            width: 220px;
-            background-color: #2c3e50;
-            color: white;
-            padding: 20px 0;
+            width: 228px;
+            flex-shrink: 0;
+            background: linear-gradient(180deg, var(--nav-top) 0%, var(--nav-bot) 100%);
+            color: #fff;
+            padding: 16px 0;
             height: 100%;
             overflow-y: auto;
-            transition: width 0.3s ease;
+            overflow-x: hidden;
+            transition: width .24s cubic-bezier(.4, 0, .2, 1);
             z-index: 1000;
+            display: flex;
+            flex-direction: column;
         }
 
-        .sidebar.collapsed {
-            width: 60px;
-            transition: width 0.3s;
-        }
-
+        .sidebar.collapsed { width: 60px; }
         .sidebar.collapsed .sidebar-header h2,
-        .sidebar.collapsed .nav-links a {
-            display: none;
-        }
+        .sidebar.collapsed .nav-links a span,
+        .sidebar.collapsed .nav-section-label,
+        .sidebar.collapsed .rail-foot { display: none; }
+        .sidebar.collapsed .nav-links a { justify-content: center; padding: 11px 0; }
+
+        .sidebar::-webkit-scrollbar { width: 0; }
 
         .sidebar-header {
-            padding: 0 15px 20px;
-            border-bottom: 1px solid #34495e;
+            padding: 0 16px 14px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, .09);
             display: flex;
             align-items: center;
+            gap: 12px;
         }
 
         .sidebar-header i {
-            margin-right: 10px;
-            font-size: 24px;
+            font-size: 18px;
+            font-style: normal;
+            line-height: 1;
             cursor: pointer;
+            color: var(--nav-ink);
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+            display: grid;
+            place-items: center;
+            border-radius: 7px;
+            transition: background .16s ease, color .16s ease;
         }
 
-        .nav-links {
-            padding: 15px;
+        .sidebar-header i:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+
+        .sidebar-header h2 {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: .16em;
+            text-transform: uppercase;
+            white-space: nowrap;
+            color: #fff;
         }
+
+        .nav-section-label {
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--nav-ink-dim);
+            padding: 10px 20px 6px;
+            white-space: nowrap;
+        }
+
+        .nav-links { padding: 0 10px; display: flex; flex-direction: column; gap: 2px; }
 
         .nav-links a {
-            display: block;
-            color: #ecf0f1;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            color: var(--nav-ink);
             text-decoration: none;
-            padding: 8px 0;
-            font-size: 14px;
-            transition: color 0.3s ease;
+            padding: 10px 12px;
+            font-size: 13px;
+            font-weight: 500;
+            border-radius: 7px;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background .16s ease, color .16s ease;
         }
 
-        .nav-links a:hover, .nav-links a.active {
-            color: #3498db;
+        .nav-links a b {
+            font-style: normal;
+            font-weight: 400;
+            font-size: 15px;
+            width: 18px;
+            flex-shrink: 0;
+            text-align: center;
+            opacity: .9;
         }
 
-        /* Main Content */
+        .nav-links a:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+
+        .nav-links a.active {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 6px 16px -9px #000;
+        }
+
+        .rail-foot {
+            margin-top: auto;
+            padding: 14px 18px 2px;
+            border-top: 1px solid rgba(255, 255, 255, .09);
+            font-size: 10.5px;
+            color: var(--nav-ink-dim);
+            line-height: 1.5;
+            white-space: nowrap;
+        }
+
+        /* ----------------------------------------------------------- main shell */
         .main-content {
             flex: 1;
             display: flex;
             flex-direction: column;
             overflow: hidden;
             position: relative;
+            min-width: 0;
         }
 
-        .hide {
-            display: none !important;
-        }
-
-        /* Professional Compact Filter Bar - FIXED */
-        .professional-filter-bar {
-            padding: 12px 20px;
-            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-            border-bottom: 2px solid #e9ecef;
-            box-shadow: 0 2px 15px rgba(0, 0, 0, 0.08);
-        }
-
-        .filter-row {
+        /* ---------------------------------------------------------- command bar */
+        .command-bar {
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            gap: 15px;
-            min-height: 45px;
+            gap: 16px;
+            padding: 11px 20px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--line);
+            flex-shrink: 0;
         }
 
         .dashboard-title {
             font-size: 16px;
             font-weight: 700;
-            color: #2c3e50;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-            line-height: 1.2;
-            min-width: 120px;
-            max-width: 160px;
+            letter-spacing: -.01em;
             white-space: nowrap;
-            flex-shrink: 0;
         }
 
-        .filters-left {
-            display: flex;
-            align-items: center;
-            gap: 12px;
+        .dashboard-title small {
+            display: block;
+            font-size: 10.5px;
+            font-weight: 500;
+            color: var(--ink-3);
+            letter-spacing: .02em;
+            margin-top: 1px;
+        }
+
+        .search-wrap {
+            position: relative;
             flex: 1;
-            justify-content: center;
+            max-width: 420px;
+            min-width: 150px;
         }
 
-        .filter-compact {
-            display: flex;
-            flex-direction: column;
-            min-width: 100px;
+        .search-wrap i {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-style: normal;
+            font-size: 13px;
+            color: var(--ink-3);
+            pointer-events: none;
         }
 
-        .filter-compact label {
-            font-size: 10px;
-            color: #666;
-            margin-bottom: 2px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-        }
-
-        .filter-compact select,
-        .filter-compact input {
-            padding: 5px 8px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            font-size: 12px;
-            background: white;
-            transition: all 0.2s ease;
-            height: 28px;
-        }
-
-        .filter-compact select:focus,
-        .filter-compact input:focus {
+        #globalSearch {
+            width: 100%;
+            padding: 9px 30px 9px 32px;
+            font-size: 13px;
+            color: var(--ink);
+            background: var(--surface-2);
+            border: 1px solid var(--line);
+            border-radius: 8px;
             outline: none;
-            border-color: #4a69bd;
-            box-shadow: 0 0 0 2px rgba(74, 105, 189, 0.1);
+            transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
         }
 
-        .filter-actions {
-            display: flex;
-            gap: 8px;
-            min-width: 120px;
-            align-items: center;
+        #globalSearch::placeholder { color: var(--ink-3); }
+
+        #globalSearch:focus {
+            background: var(--surface);
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(22, 104, 193, .13);
         }
 
-        .btn-compact {
-            padding: 6px 12px;
+        .search-clear {
+            position: absolute;
+            right: 7px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 19px;
+            height: 19px;
             border: none;
-            border-radius: 6px;
+            border-radius: 50%;
+            background: var(--ink-3);
+            color: #fff;
             font-size: 11px;
-            font-weight: 700;
+            line-height: 1;
             cursor: pointer;
-            transition: all 0.3s ease;
-            height: 32px;
-            flex: 1;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+            display: none;
         }
 
-        .btn-apply-compact {
-            background: linear-gradient(135deg, #007bff, #0056b3);
-            color: white;
-            border: 2px solid #007bff;
-        }
+        .search-clear.on { display: block; }
 
-        .btn-apply-compact:hover {
-            background: linear-gradient(135deg, #0056b3, #004085);
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(0, 123, 255, 0.4);
-        }
-
-        .btn-refresh-compact {
-            background: linear-gradient(135deg, #28a745, #1e7e34);
-            color: white;
-            border: 2px solid #28a745;
-        }
-
-        .btn-refresh-compact:hover {
-            background: linear-gradient(135deg, #1e7e34, #155724);
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(40, 167, 69, 0.4);
-        }
-
-        /* Professional Profile Section */
-        .profile-section-right {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            flex-shrink: 0;
-        }
+        .profile-section-right { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 
         .profile-card-compact {
             display: flex;
             align-items: center;
             gap: 10px;
-            padding: 6px 12px;
-            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-            border-radius: 6px;
-            border: 1px solid #dee2e6;
+            padding: 5px 13px 5px 5px;
+            background: var(--surface-2);
+            border: 1px solid var(--line);
+            border-radius: 999px;
         }
 
         .profile-avatar {
-            width: 35px;
-            height: 35px;
-            background: linear-gradient(135deg, #4a69bd, #3b5998);
-            border-radius: 5px;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
             overflow: hidden;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
+            flex-shrink: 0;
+            display: grid;
+            place-items: center;
+            font-size: 14px;
             font-weight: 700;
-            font-size: 12px;
+            color: #fff;
+            background: linear-gradient(135deg, var(--accent-2) 0%, var(--k2) 100%);
         }
 
-        .profile-avatar img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
+        .profile-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-        .profile-info-compact {
-            display: flex;
-            flex-direction: column;
-        }
+        .profile-name-compact { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+        .profile-role-compact { font-size: 10.5px; font-weight: 500; color: var(--ink-3); }
 
-        .profile-name-compact {
-            font-size: 12px;
-            font-weight: 700;
-            color: #2c3e50;
-            line-height: 1.2;
-        }
-
-        .profile-role-compact {
-            font-size: 9px;
-            color: #6c757d;
-            font-weight: 500;
-        }
-
-        .metrics-compact {
-            display: flex;
-            gap: 12px;
-        }
+        .metrics-compact { display: flex; gap: 7px; }
 
         .metric-compact {
+            padding: 6px 13px;
+            background: var(--surface-2);
+            border: 1px solid var(--line);
+            border-radius: var(--r);
             text-align: center;
-            padding: 8px 12px;
-            background: white;
-            border-radius: 6px;
-            border: 2px solid #e9ecef;
-            min-width: 85px;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
-            transition: all 0.3s ease;
-        }
-
-        .metric-compact:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.12);
+            min-width: 86px;
         }
 
         .metric-label-compact {
-            font-size: 9px;
-            color: #6c757d;
-            font-weight: 600;
+            font-size: 8.5px;
+            font-weight: 700;
+            color: var(--ink-3);
             text-transform: uppercase;
-            letter-spacing: 0.3px;
-            margin-bottom: 3px;
-            line-height: 1.2;
+            letter-spacing: .06em;
+            line-height: 1.3;
+            margin-bottom: 2px;
         }
 
-        .metric-value-compact {
-            font-size: 16px;
-            font-weight: 800;
-            color: #2c3e50;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        .metric-value-compact { font-size: 16px; font-weight: 800; line-height: 1.1; color: var(--ink); }
+        .metric-value-compact.positive { color: var(--good); }
+        .metric-value-compact.neutral  { color: var(--warn); }
+        .metric-value-compact.negative { color: var(--bad); }
+
+        /* ----------------------------------------------------------- filter bar */
+        .professional-filter-bar {
+            padding: 10px 20px;
+            background: var(--surface-2);
+            border-bottom: 1px solid var(--line);
+            flex-shrink: 0;
         }
 
-        .metric-value-compact.positive { color: #2ecc71; }
-        .metric-value-compact.negative { color: #e74c3c; }
-        .metric-value-compact.neutral { color: #f39c12; }
+        .filter-row { display: flex; align-items: flex-end; gap: 9px; flex-wrap: wrap; }
 
-        /* Dashboard Content */
+        .filter-compact { display: flex; flex-direction: column; gap: 4px; }
+
+        .filter-compact label {
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--ink-3);
+            text-transform: uppercase;
+            letter-spacing: .07em;
+        }
+
+        .filter-compact input,
+        .filter-compact select {
+            padding: 7px 10px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--ink);
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            outline: none;
+            min-width: 124px;
+            transition: border-color .16s ease, box-shadow .16s ease;
+        }
+
+        .filter-compact input:hover, .filter-compact select:hover { border-color: #c3d1e2; }
+
+        .filter-compact input:focus, .filter-compact select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(22, 104, 193, .13);
+        }
+
+        .filter-actions { display: flex; gap: 7px; margin-left: 4px; }
+
+        .btn-compact {
+            padding: 7px 17px;
+            font-size: 12.5px;
+            font-weight: 600;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: background .16s ease, box-shadow .16s ease, transform .12s ease;
+        }
+
+        .btn-compact:active { transform: translateY(1px); }
+
+        .btn-apply-compact {
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 6px 14px -9px var(--accent);
+        }
+
+        .btn-apply-compact:hover { background: #12579f; }
+
+        .btn-refresh-compact { background: var(--surface); color: var(--ink-2); border-color: var(--line); }
+        .btn-refresh-compact:hover { background: var(--surface-3); border-color: #c3d1e2; }
+
+        .filter-meta {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+            margin-top: 9px;
+            min-height: 20px;
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border: 1px solid #cfe2f8;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .chip b { font-weight: 800; }
+
+        .chip-muted {
+            color: var(--ink-2);
+            background: var(--surface-3);
+            border-color: var(--line);
+        }
+
+        /* --------------------------------------------------------- report canvas */
         .dashboard-content {
             flex: 1;
-            padding: 25px;
             overflow-y: auto;
-            background: transparent;
+            padding: 16px 20px 26px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
         }
 
-        /* Main Section: Professional Funnel + Right Metrics */
-        .main-dashboard-section {
+        .dashboard-content::-webkit-scrollbar { width: 11px; }
+        .dashboard-content::-webkit-scrollbar-thumb {
+            background: #c6d2e1;
+            border-radius: 99px;
+            border: 3px solid var(--bg);
+        }
+        .dashboard-content::-webkit-scrollbar-thumb:hover { background: #adbccf; }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--r-lg);
+            box-shadow: var(--sh);
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px 0;
+            flex-wrap: wrap;
+        }
+
+        .card-title {
+            font-size: 13.5px;
+            font-weight: 700;
+            letter-spacing: -.01em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title::before {
+            content: "";
+            width: 3px;
+            height: 14px;
+            border-radius: 99px;
+            background: var(--accent);
+        }
+
+        .card-sub { font-size: 11px; color: var(--ink-3); font-weight: 500; }
+        .card-body { padding: 14px 16px 16px; flex: 1; min-width: 0; }
+
+        /* -------------------------------------------------------------- KPI strip */
+        .kpi-strip {
             display: grid;
-            grid-template-columns: 1.6fr 1fr;
-            gap: 25px;
-            margin-bottom: 35px;
-            animation: fadeInUp 0.8s ease-out;
+            grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+            gap: 12px;
         }
 
-        /* Professional Centered Funnel Design */
-        .professional-funnel {
-            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-            border-radius: 15px;
-            padding: 30px;
-            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.8);
+        .kpi {
             position: relative;
-        }
-
-        .funnel-header-pro {
-            text-align: center;
-            margin-bottom: 25px;
-            padding-bottom: 10px;
-            border-bottom: 2px solid #f1f3f4;
-        }
-
-        .funnel-title-pro {
-            font-size: 20px;
-            font-weight: 700;
-            color: #2c3e50;
-            margin-bottom: 0;
-        }
-
-        /* Funnel Layout: 80% for stages, 20% for conversion boxes */
-        .funnel-layout {
-            display: flex;
-            width: 100%;
-            gap: 0;
-        }
-
-        .funnel-container-pro {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 20px;
-            width: 80%;
-            position: relative;
-        }
-
-        .conversion-section {
-            width: 20%;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-around;
-            align-items: center;
-            position: relative;
-            padding: 20px 0;
-        }
-
-        /* Funnel Stage Row - Centered */
-        .funnel-stage-row {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 100%;
-            position: relative;
-        }
-
-        /* Stage Label - External (for small bars only) */
-        .stage-label-external {
-            font-size: 11px;
-            font-weight: 600;
-            color: rgba(85, 85, 85, 0.4);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            text-align: center;
-            margin-bottom: 8px;
-            display: none; /* Hidden by default, shown via JS for small bars */
-        }
-
-        .stage-label-external.show {
-            display: block;
-        }
-
-        /* Dynamic Centered Stage Bar */
-        .funnel-stage-dynamic {
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 18px 25px;
-            border-radius: 10px;
-            color: #2c3e50;
-            font-weight: 700;
-            transition: all 0.3s ease;
-            animation: slideInScale 0.6s ease-out;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-            min-width: 10px;
-            height: 60px;
-            margin: 0 auto;
-        }
-
-        .funnel-stage-dynamic:hover {
-            transform: translateY(-3px) scale(1.02);
-            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
-        }
-
-        /* Stage Content Container */
-        .stage-content-container {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 15px;
-            width: 100%;
-        }
-
-        /* Stage Label Inside (for large bars) */
-        .stage-label-internal {
-            font-size: 11px;
-            font-weight: 600;
-            color: #555;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            display: none; /* Hidden by default, shown via JS for large bars */
-        }
-
-        .stage-label-internal.show {
-            display: block;
-        }
-
-        /* Dynamic Width Classes */
-        .funnel-stage-dynamic.stage-new-leads {
-            background: linear-gradient(135deg, #45abff 0%, #008cff 100%);
-            border: 2px solid #2196f3;
-            animation-delay: 0.1s;
-        }
-
-        .funnel-stage-dynamic.stage-connected {
-            background: linear-gradient(135deg, #e96bff 0%, #9c27b0 100%);
-            border: 2px solid #9c27b0;
-            animation-delay: 0.2s;
-        }
-
-        .funnel-stage-dynamic.stage-booked {
-            background: linear-gradient(135deg, #ffb546 0%, #ff9900 100%);
-            border: 2px solid #ff9800;
-            animation-delay: 0.3s;
-        }
-
-        .funnel-stage-dynamic.stage-visited {
-            background: linear-gradient(135deg, #5dce61 0%, #4caf50 100%);
-            border: 2px solid #4caf50;
-            animation-delay: 0.4s;
-        }
-
-        .funnel-stage-dynamic .stage-count-dynamic {
-            color: #ffffff !important;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important; 
-        }
-        
-        .funnel-stage-dynamic .stage-label-internal {
-            color: rgba(255, 255, 255, 0.9) !important;
-        }
-
-        /* Stage Number - Prominent inside the bar */
-        .stage-count-dynamic {
-            font-size: 36px;
-            font-weight: 800;
-            color: #2c3e50;
-            line-height: 1;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-            text-align: center;
-        }
-
-        /* Conversion Boxes - In dedicated 20% section */
-        .conversion-box-dedicated {
-            color: white;
-            padding: 5px 14px;
-            border-radius: 8px;
-            border: 2px solid #2196f3;
-            font-size: 29px;
-            font-weight: 700;
-            box-shadow: 0 4px 12px rgba(33, 150, 243, 0.25);
-            text-align: center;
-            transition: all 0.3s ease;
-            min-width: 60px;
-            margin: 15px 0;
-        }
-
-        .conversion-box-dedicated:hover {
-            transform: scale(1.05);
-            box-shadow: 0 6px 18px rgba(33, 150, 243, 0.4);
-        }
-
-        /* Different gradient colors matching funnel stages */
-        .conversion-box-dedicated.conv-1 {
-            border-color: #2196f3;
-            background: linear-gradient(180deg, #008cff 65%, #9c27b0 90%);
-        }
-
-        .conversion-box-dedicated.conv-2 {
-            border-color: #9c27b0;
-            background: linear-gradient(180deg, #9c27b0 65%, #ff9900 90%);
-        }
-
-        .conversion-box-dedicated.conv-3 {
-            border-color: #ff9800;
-            background: linear-gradient(180deg, #ff9900 65%, #4caf50 90%);
-        }
-
-        /* Right Side Professional Metrics */
-        .right-metrics-pro {
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-        }
-
-        .metric-card-pro {
-            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-            border-radius: 12px;
-            padding: 20px;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.8);
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-left: 3px solid var(--kc, var(--accent));
+            border-radius: var(--r);
+            padding: 13px 15px 14px;
+            box-shadow: var(--sh);
             overflow: hidden;
-            animation: slideInRight 0.6s ease-out;
-            text-align: center;
+            cursor: pointer;
+            user-select: none;
+            outline: none;
+            transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease;
         }
 
-        .metric-card-pro:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15);
+        .kpi:hover { transform: translateY(-2px); box-shadow: var(--sh-2); }
+        .kpi:focus-visible { box-shadow: 0 0 0 3px rgba(22, 104, 193, .35), var(--sh-2); }
+
+        .kpi.active {
+            border-color: var(--kc);
+            background: linear-gradient(180deg, #fff 0%, var(--surface-2) 100%);
+            box-shadow: var(--sh-2);
         }
 
-        .metric-card-pro::before {
-            content: '';
+        .kpi.active::after {
+            content: "filtering";
             position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 4px;
-            background: var(--card-accent);
-            transform: scaleX(0);
-            transform-origin: left;
-            transition: transform 0.3s ease;
-        }
-
-        .metric-card-pro:hover::before {
-            transform: scaleX(1);
-        }
-
-        /* Professional Size Hierarchy */
-        .metric-card-pro:nth-child(1) {
-            --card-accent: linear-gradient(135deg, #9b59b6, #8e44ad);
-            animation-delay: 0.1s;
-        }
-
-        .metric-card-pro:nth-child(2) {
-            --card-accent: linear-gradient(135deg, #3498db, #2980b9);
-            transform: scale(0.95);
-            animation-delay: 0.2s;
-        }
-
-        .metric-card-pro:nth-child(3) {
-            --card-accent: linear-gradient(135deg, #e74c3c, #c0392b);
-            transform: scale(0.9);
-            animation-delay: 0.3s;
-        }
-
-        .metric-card-pro:nth-child(4) {
-            --card-accent: linear-gradient(135deg, #34495e, #2c3e50);
-            transform: scale(0.85);
-            animation-delay: 0.4s;
-        }
-
-        .metric-card-pro:hover:nth-child(2) { transform: scale(0.95) translateY(-5px); }
-        .metric-card-pro:hover:nth-child(3) { transform: scale(0.9) translateY(-5px); }
-        .metric-card-pro:hover:nth-child(4) { transform: scale(0.85) translateY(-5px); }
-
-        .metric-info-pro h3 {
-            font-size: 12px;
-            color: #7f8c8d;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 12px;
-            line-height: 1.3;
-        }
-
-        .metric-value-pro {
-            font-size: 40px;
+            top: 10px;
+            right: 11px;
+            font-size: 8px;
             font-weight: 800;
-            color: #2c3e50;
-            line-height: 1;
-            animation: countUp 0.8s ease-out;
-            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            letter-spacing: .09em;
+            text-transform: uppercase;
+            color: var(--kc);
         }
 
-        /* Responsive sizing for hierarchy */
-        .metric-card-pro:nth-child(2) .metric-value-pro { font-size: 36px; }
-        .metric-card-pro:nth-child(3) .metric-value-pro { font-size: 32px; }
-        .metric-card-pro:nth-child(4) .metric-value-pro { font-size: 28px; }
-
-        /* City Funnels Section */
-        .city-funnels-section {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-            margin-bottom: 35px;
-            animation: fadeInUp 0.8s ease-out 0.2s both;
-        }
-
-        /* City Funnel - Compact version without conversion boxes */
-        .city-funnel {
-            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-            border-radius: 12px;
-            padding: 20px;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.8);
-            position: relative;
-        }
-
-        .city-funnel-header {
-            text-align: center;
-            margin-bottom: 20px;
-            padding-bottom: 8px;
-            border-bottom: 2px solid #f1f3f4;
-        }
-
-        .city-funnel-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: #2c3e50;
-            margin-bottom: 0;
-        }
-
-        /* City Funnel Container - No conversion section */
-        .city-funnel-container {
-            display: flex;
-            flex-direction: column;
+        .drill-note {
+            display: none;
             align-items: center;
-            gap: 15px;
-            width: 100%;
-            position: relative;
-        }
-
-        /* City Stage Row */
-        .city-funnel-stage-row {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 100%;
-            position: relative;
-        }
-
-        /* City Stage Bar - Compact */
-        .city-funnel-stage {
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 12px 20px;
+            gap: 9px;
+            flex-wrap: wrap;
+            margin-bottom: 11px;
+            padding: 8px 12px;
+            background: var(--accent-soft);
+            border: 1px solid #cfe2f8;
             border-radius: 8px;
-            color: #2c3e50;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--ink-2);
+        }
+
+        .drill-note.on { display: flex; }
+        .drill-note b { color: var(--accent); }
+        .drill-note .caveat { font-weight: 500; color: var(--warn); }
+
+        .btn-clear-drill {
+            margin-left: auto;
+            padding: 3px 11px;
+            font-size: 11px;
             font-weight: 700;
-            transition: all 0.3s ease;
-            animation: slideInScale 0.6s ease-out;
-            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
-            min-width: 10px;
-            height: 45px;
-            margin: 0 auto;
+            color: var(--accent);
+            background: #fff;
+            border: 1px solid #cfe2f8;
+            border-radius: 999px;
+            cursor: pointer;
         }
 
-        .city-funnel-stage:hover {
-            transform: translateY(-2px) scale(1.02);
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-        }
+        .btn-clear-drill:hover { background: #dbeafe; }
 
-        /* City Stage Content */
-        .city-stage-content {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            width: 100%;
-        }
-
-        /* City Stage Labels */
-        .city-stage-label-external {
+        .kpi-label {
             font-size: 10px;
-            font-weight: 600;
-            color: rgba(85, 85, 85, 0.4);
+            font-weight: 700;
+            color: var(--ink-3);
             text-transform: uppercase;
-            letter-spacing: 0.3px;
-            text-align: center;
-            margin-bottom: 6px;
-            display: none;
-        }
-
-        .city-stage-label-external.show {
+            letter-spacing: .07em;
+            line-height: 1.35;
+            margin-bottom: 8px;
             display: block;
         }
 
-        .city-stage-label-internal {
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: -.025em;
+            color: var(--ink);
+        }
+
+        .kpi-foot {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 9px;
             font-size: 11px;
             font-weight: 600;
-            color: #555;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-            display: none;
+            color: var(--ink-3);
+            min-height: 16px;
         }
 
-        .city-stage-label-internal.show {
-            display: block;
-        }
-
-        /* City Stage Number */
-        .city-stage-count {
-            font-size: 30px;
+        .pill {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 10.5px;
             font-weight: 800;
-            color: #2c3e50;
-            line-height: 1;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-            text-align: center;
+            letter-spacing: .01em;
         }
 
-        /* City-specific stage colors */
-        .city-funnel-stage.city-total-leads {
-            background: linear-gradient(135deg, #45abff 0%, #008cff 100%);
-            border: 2px solid #2196f3;
-        }
+        .pill-good { color: var(--good); background: var(--good-soft); }
+        .pill-warn { color: var(--warn); background: var(--warn-soft); }
+        .pill-bad  { color: var(--bad);  background: var(--bad-soft); }
+        .pill-flat { color: var(--ink-2); background: var(--surface-3); }
 
-        .city-funnel-stage.city-booked {
-            background: linear-gradient(135deg, #ffb546 0%, #ff9900 100%);
-            border: 2px solid #ff9800;
-        }
+        .kpi-spark { display: block; width: 100%; height: 26px; margin-top: 10px; }
 
-        .city-funnel-stage.city-visited {
-            background: linear-gradient(135deg, #5dce61 0%, #4caf50 100%);
-            border: 2px solid #4caf50;
-        }
+        /* ------------------------------------------------------------- grid rows */
+        .grid-2-1 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+        .grid-1-1 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
 
-        .city-funnel-stage .city-stage-count {
-            color: #ffffff !important;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important; 
-        }
-        
-        .city-funnel-stage .city-stage-label-internal {
-            color: rgba(255, 255, 255, 0.9) !important;
-        }
+        .chart-box { position: relative; width: 100%; }
+        .chart-box.h-trend { height: 240px; }
+        .chart-box.h-donut { height: 258px; }
 
-        /* Charts Section - Now contains Pie Chart and MIS side by side */
-        .charts-section {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 25px;
-            margin-bottom: 30px;
-            animation: fadeInUp 0.8s ease-out 0.4s both;
-        }
+        /* ---------------------------------------------------------------- funnel */
+        .funnel { display: flex; flex-direction: column; gap: 9px; }
 
-        /* Pie Chart Container */
-        .pie-chart-container {
-            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-            border: 1px solid rgba(0,0,0,0.08);
-            box-shadow: 0 12px 35px rgba(0,0,0,0.15);
-            border-radius: 15px;
-            overflow: hidden;
+        .fstage { display: grid; grid-template-columns: 136px minmax(0, 1fr) 64px; gap: 12px; align-items: center; }
+
+        .fstage-name { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+
+        .fstage-track {
             position: relative;
-            animation: fadeInLeft 0.6s ease-out;
-        }
-
-        .pie-chart-container::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0.05) 100%);
-            pointer-events: none;
-            border-radius: 15px;
-        }
-
-        .pie-chart-container canvas {
-            background: radial-gradient(circle at center, #ffffff 0%, #f8f9fa 100%);
-            position: relative;
-            z-index: 1;
-        }
-
-        .chart-header {
-            background: linear-gradient(135deg, #34495e, #2c3e50);
-            color: white;
-            margin: -25px -25px 25px -25px;
-            padding: 25px;
-            border-radius: 15px 15px 0 0;
-            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-            position: relative;
+            height: 36px;
+            background: var(--surface-3);
+            border-radius: 7px;
             overflow: hidden;
         }
 
-        .chart-header::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(135deg, #34495e, #2c3e50);
-            pointer-events: none;
+        .fstage-fill {
+            height: 100%;
+            border-radius: 7px;
+            background: var(--fc, var(--accent));
+            display: flex;
+            align-items: center;
+            padding: 0 11px;
+            min-width: 42px;
+            transition: width .55s cubic-bezier(.4, 0, .2, 1);
         }
 
-        .chart-title {
-            top:10px;
-            left:10px;
-            color: white !important;
-            font-size: 19px;
-            font-weight: 700;
-            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
-            margin: 0;
-            position: relative;
-            z-index: 1;
-        }
+        .fstage-fill span { font-size: 15px; font-weight: 800; color: #fff; letter-spacing: -.01em; }
 
-        .chart-period {
-            background: rgba(255,255,255,0.25);
-            color: white;
-            border: 1px solid rgba(255,255,255,0.3);
-            backdrop-filter: blur(10px);
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 12px;
+        .fstage-pct { font-size: 12px; font-weight: 700; color: var(--ink-2); text-align: right; }
+
+        .fstage-drop {
+            grid-column: 2;
+            font-size: 10.5px;
             font-weight: 600;
+            color: var(--ink-3);
+            margin: -4px 0 -2px;
+        }
+
+        .fstage-drop b { color: var(--bad); font-weight: 800; }
+
+        /* ----------------------------------------------------------------- rings */
+        .rings { display: flex; flex-direction: column; gap: 14px; justify-content: space-around; height: 100%; }
+
+        .ring-row { display: flex; align-items: center; gap: 13px; }
+
+        .ring {
+            width: 62px;
+            height: 62px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: conic-gradient(var(--rc, var(--accent)) calc(var(--p, 0) * 1%), var(--surface-3) 0);
+        }
+
+        .ring::after {
+            content: "";
+            position: absolute;
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            background: var(--surface);
+        }
+
+        .ring b {
             position: relative;
             z-index: 1;
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--ink);
+            letter-spacing: -.02em;
         }
 
-        #pieChart {
-            height: 400px !important;
-            max-height: 400px !important;
-            width: 100% !important;
+        .ring-meta { min-width: 0; }
+        .ring-name { font-size: 12px; font-weight: 700; color: var(--ink); }
+        .ring-desc { font-size: 10.5px; color: var(--ink-3); font-weight: 500; margin-top: 2px; }
+
+        /* -------------------------------------------------------- city breakdown */
+        .city-grid { display: flex; flex-direction: column; gap: 13px; }
+
+        .city-row {
+            display: grid;
+            grid-template-columns: 112px minmax(0, 1fr);
+            gap: 12px;
+            align-items: center;
+            padding-bottom: 13px;
+            border-bottom: 1px solid var(--line-soft);
         }
 
-        .pie-chart-container:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 15px 40px rgba(0,0,0,0.2);
-            transition: all 0.3s ease;
-        }
+        .city-row:last-child { border-bottom: none; padding-bottom: 0; }
 
-        /* MIS Section - Now in charts section */
-        .mis-section {
-            background: white;
-            border-radius: 15px;
-            padding: 25px;
-            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
-            animation: fadeInRight 0.6s ease-out;
-        }
+        .city-name { font-size: 12px; font-weight: 700; color: var(--ink); }
+        .city-name small { display: block; font-size: 10px; font-weight: 500; color: var(--ink-3); margin-top: 1px; }
 
-        .mis-header {
-            text-align: center;
-            margin-bottom: 20px;
-            padding-bottom: 15px;
-            border-bottom: 2px solid #f8f9fa;
-        }
+        .city-bars { display: flex; flex-direction: column; gap: 5px; }
 
-        .mis-title {
-            font-size: 18px;
-            font-weight: 700;
-            color: #2c3e50;
-            margin-bottom: 8px;
-        }
+        .cbar { display: grid; grid-template-columns: 56px minmax(0, 1fr) 30px; gap: 8px; align-items: center; }
+        .cbar-k { font-size: 10px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; }
+        .cbar-t { height: 9px; background: var(--surface-3); border-radius: 99px; overflow: hidden; }
+        .cbar-f { height: 100%; border-radius: 99px; background: var(--cc, var(--accent)); transition: width .55s cubic-bezier(.4, 0, .2, 1); }
+        .cbar-v { font-size: 11.5px; font-weight: 800; color: var(--ink); text-align: right; }
 
-        .mis-subtitle {
-            color: #7f8c8d;
-            font-size: 12px;
-            font-weight: 500;
-        }
-
-        .mis-table {
-            width: 100%;
-            border-collapse: collapse;
-            background: white;
-            border-radius: 10px;
-            overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-        }
-
-        .mis-table thead {
-            background: linear-gradient(135deg, #34495e, #2c3e50);
-            color: white;
-        }
-
-        .mis-table th,
-        .mis-table td {
-            padding: 12px 15px;
-            text-align: center;
-            border-bottom: 1px solid #ecf0f1;
-        }
+        /* ------------------------------------------------------------- MIS table */
+        .mis-table { width: 100%; border-collapse: separate; border-spacing: 0; }
 
         .mis-table th {
-            font-size: 12px;
+            font-size: 9.5px;
             font-weight: 700;
+            color: var(--ink-3);
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: .08em;
+            text-align: center;
+            padding: 8px 9px;
+            background: var(--surface-2);
+            border-top: 1px solid var(--line);
+            border-bottom: 1px solid var(--line);
+            white-space: nowrap;
         }
 
-        .mis-table tbody tr {
-            transition: all 0.3s ease;
-        }
+        .mis-table th:first-child { text-align: left; border-left: 1px solid var(--line); border-radius: 7px 0 0 7px; }
+        .mis-table th:last-child { text-align: right; border-right: 1px solid var(--line); border-radius: 0 7px 7px 0; }
 
-        .mis-table tbody tr:hover {
-            background-color: #f8f9fa;
-            transform: scale(1.01);
-        }
+        .mis-table td { padding: 10px 9px; font-size: 12.5px; text-align: center; border-bottom: 1px solid var(--line-soft); }
+        .mis-table tbody tr:last-child td { border-bottom: none; }
+        .mis-table tbody tr:hover { background: var(--surface-2); }
 
-        .mis-table tbody tr:last-child td {
-            border-bottom: none;
-        }
+        .metric-name { text-align: left !important; font-weight: 600; color: var(--ink-2); }
+        .actual-value { font-weight: 800; font-size: 13.5px; }
+        .planned-value { color: var(--ink-3); font-weight: 500; }
+        .score-value { text-align: right !important; font-weight: 800; font-size: 12px; }
+        .score-positive { color: var(--good); }
+        .score-neutral  { color: var(--warn); }
+        .score-negative { color: var(--bad); }
 
-        .metric-name {
-            text-align: left !important;
-            font-weight: 600;
-            color: #2c3e50;
-            background: #f8f9fa;
-            font-size: 18px;
-        }
+        .prog { width: 100%; max-width: 110px; height: 7px; background: var(--surface-3); border-radius: 99px; overflow: hidden; margin: 0 auto; }
+        .prog i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width .5s ease; }
+        .prog i.ok { background: var(--good); }
+        .prog i.mid { background: var(--warn); }
+        .prog i.low { background: var(--bad); }
 
-        .planned-value {
-            font-weight: 600;
-            color: #566e86;
-            font-size: 23px;
-        }
+        /* ------------------------------------------------------- reconciliation */
+        .seg { display: inline-flex; background: var(--surface-3); border: 1px solid var(--line); border-radius: 7px; padding: 2px; }
 
-        .actual-value {
-            font-weight: 600;
-            color: #2c3e50;
-            font-size: 25px;
-        }
-
-        .score-value {
+        .seg button {
+            padding: 4px 12px;
+            font-size: 11.5px;
             font-weight: 700;
-            font-size: 25px;
-            padding: 6px 10px;
+            color: var(--ink-2);
+            background: transparent;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .seg button.on { background: var(--surface); color: var(--accent); box-shadow: var(--sh); }
+
+        .btn-export {
+            padding: 5px 13px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--ink-2);
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        .btn-export:hover { background: var(--surface-3); border-color: #c3d1e2; }
+
+        .recon-scroll { overflow: auto; max-height: 420px; border: 1px solid var(--line); border-radius: var(--r); }
+        .recon-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+        .recon-scroll::-webkit-scrollbar-thumb { background: #c6d2e1; border-radius: 99px; border: 3px solid var(--surface); }
+
+        .recon-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+
+        .recon-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--ink-2);
+            text-transform: uppercase;
+            letter-spacing: .07em;
+            text-align: right;
+            padding: 9px 11px;
+            background: var(--surface-2);
+            border-bottom: 1px solid var(--line);
+            white-space: nowrap;
+        }
+
+        .recon-table th:first-child { text-align: left; }
+
+        .recon-table td {
+            padding: 9px 11px;
+            font-size: 12.5px;
+            text-align: right;
+            color: var(--ink-2);
+            border-bottom: 1px solid var(--line-soft);
+            white-space: nowrap;
+        }
+
+        .recon-table td:first-child { text-align: left; font-weight: 700; color: var(--ink); }
+        .recon-table tbody tr { cursor: pointer; }
+        .recon-table tbody tr:hover td { background: var(--surface-2); }
+
+        .recon-table tr.total td {
+            position: sticky;
+            bottom: 0;
+            background: var(--surface-2);
+            border-top: 2px solid var(--line);
+            border-bottom: none;
+            font-weight: 800;
+            color: var(--ink);
+        }
+
+        .recon-table tr.total { cursor: default; }
+        .recon-table .zero { color: var(--ink-3); font-weight: 400; }
+        .recon-table .v-noshow { color: var(--bad); font-weight: 700; }
+        .recon-table .v-attend { color: var(--good); font-weight: 700; }
+        .recon-table .v-up { color: var(--accent); font-weight: 700; }
+
+        .recon-legend {
+            margin-top: 10px;
+            font-size: 11px;
+            color: var(--ink-3);
+            line-height: 1.6;
+        }
+
+        .recon-legend code {
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 10.5px;
+            background: var(--surface-3);
+            padding: 1px 5px;
+            border-radius: 4px;
+            color: var(--ink-2);
+        }
+
+        /* --------------------------------------------------------- lead explorer */
+        .table-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .table-scroll {
+            overflow: auto;
+            max-height: 430px;
+            border: 1px solid var(--line);
+            border-radius: var(--r);
+        }
+
+        .table-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+        .table-scroll::-webkit-scrollbar-thumb { background: #c6d2e1; border-radius: 99px; border: 3px solid var(--surface); }
+
+        .lead-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+
+        .lead-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--ink-2);
+            text-transform: uppercase;
+            letter-spacing: .07em;
+            text-align: left;
+            padding: 9px 11px;
+            background: var(--surface-2);
+            border-bottom: 1px solid var(--line);
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .lead-table th:hover { background: var(--surface-3); color: var(--ink); }
+        .lead-table th .ar { opacity: .35; font-size: 9px; margin-left: 3px; }
+        .lead-table th.sorted .ar { opacity: 1; color: var(--accent); }
+
+        .lead-table td {
+            padding: 9px 11px;
+            font-size: 12px;
+            color: var(--ink-2);
+            border-bottom: 1px solid var(--line-soft);
+            white-space: nowrap;
+            max-width: 220px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .lead-table tbody tr:hover td { background: var(--surface-2); }
+        .lead-table td.strong { font-weight: 700; color: var(--ink); }
+
+        .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 99px;
+            font-size: 10.5px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .tag-good { color: var(--good); background: var(--good-soft); }
+        .tag-warn { color: var(--warn); background: var(--warn-soft); }
+        .tag-bad  { color: var(--bad);  background: var(--bad-soft); }
+        .tag-info { color: var(--accent); background: var(--accent-soft); }
+        .tag-mute { color: var(--ink-2); background: var(--surface-3); }
+
+        .empty-row { text-align: center; padding: 34px 12px; color: var(--ink-3); font-size: 12.5px; }
+
+        .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 11px; flex-wrap: wrap; }
+        .pager-info { font-size: 11.5px; color: var(--ink-3); font-weight: 600; }
+        .pager-btns { display: flex; gap: 6px; }
+
+        .pager button {
+            padding: 5px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--ink-2);
+            background: var(--surface);
+            border: 1px solid var(--line);
             border-radius: 6px;
-            color: white;
+            cursor: pointer;
         }
 
-        .score-positive {
-            background: linear-gradient(135deg, #2ecc71, #27ae60);
-        }
+        .pager button:hover:not(:disabled) { background: var(--surface-3); border-color: #c3d1e2; }
+        .pager button:disabled { opacity: .4; cursor: default; }
 
-        .score-negative {
-            background: linear-gradient(135deg, #e74c3c, #c0392b);
-        }
-
-        .score-neutral {
-            background: linear-gradient(135deg, #fad046, #e0b936);
-        }
-
-        /* Loading Spinner */
+        /* --------------------------------------------------------------- spinner */
         .spinner-overlay {
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(5px);
+            inset: 0;
+            background: rgba(239, 243, 248, .86);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
             display: flex;
-            justify-content: center;
             align-items: center;
+            justify-content: center;
             z-index: 9999;
-            transition: all 0.3s ease;
+            transition: opacity .3s ease, visibility .3s ease;
         }
 
-        .spinner-container {
-            text-align: center;
-            animation: fadeInUp 0.5s ease-out;
-        }
+        .spinner-container { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+        .spinner-bars { display: flex; align-items: flex-end; gap: 5px; height: 38px; }
 
-        .spinner-bars {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 4px;
-            margin: 0 auto 20px;
-        }
-
-        .bar {
+        .spinner-bars .bar {
             width: 6px;
-            height: 30px;
-            background: #3498db;
-            border-radius: 3px;
-            animation: stretchdelay 1.2s infinite ease-in-out;
+            height: 100%;
+            border-radius: 99px;
+            background: linear-gradient(180deg, var(--accent-2) 0%, var(--accent) 100%);
+            animation: barPulse 1.05s ease-in-out infinite;
         }
 
-        .bar:nth-child(1) { animation-delay: -1.1s; }
-        .bar:nth-child(2) { animation-delay: -1.0s; }
-        .bar:nth-child(3) { animation-delay: -0.9s; }
-        .bar:nth-child(4) { animation-delay: -0.8s; }
-        .bar:nth-child(5) { animation-delay: -0.7s; }
+        .spinner-bars .bar:nth-child(1) { animation-delay: 0s; }
+        .spinner-bars .bar:nth-child(2) { animation-delay: .12s; }
+        .spinner-bars .bar:nth-child(3) { animation-delay: .24s; }
+        .spinner-bars .bar:nth-child(4) { animation-delay: .36s; }
+        .spinner-bars .bar:nth-child(5) { animation-delay: .48s; }
+
+        @keyframes barPulse {
+            0%, 100% { transform: scaleY(.3); opacity: .5; }
+            50%      { transform: scaleY(1); opacity: 1; }
+        }
 
         .loading-text {
-            color: #555;
-            font-size: 16px;
-            font-weight: 500;
-            animation: textFade 2s ease-in-out infinite;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--ink-2);
+            letter-spacing: .1em;
+            text-transform: uppercase;
         }
 
-        /* Animations */
-        @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        @keyframes fadeInLeft {
-            from {
-                opacity: 0;
-                transform: translateX(-30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0);
-            }
-        }
-
-        @keyframes fadeInRight {
-            from {
-                opacity: 0;
-                transform: translateX(30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0);
-            }
-        }
-
-        @keyframes slideInScale {
-            from {
-                opacity: 0;
-                transform: translateY(20px) scale(0.9);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
-        }
-
-        @keyframes slideInRight {
-            from {
-                opacity: 0;
-                transform: translateX(30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0);
-            }
-        }
-
-        @keyframes countUp {
-            from {
-                opacity: 0;
-                transform: scale(0.5);
-            }
-            to {
-                opacity: 1;
-                transform: scale(1);
-            }
-        }
-
-        @keyframes stretchdelay {
-            0%, 40%, 100% {
-                transform: scaleY(0.4);
-            }
-            20% {
-                transform: scaleY(1);
-            }
-        }
-
-        @keyframes textFade {
-            0%, 100% {
-                opacity: 0.7;
-            }
-            50% {
-                opacity: 1;
-            }
-        }
-
-        /* Responsive Design */
-        @media (max-width: 1400px) {
-            .main-dashboard-section {
-                gap: 20px;
-            }
-            
-            .city-funnels-section {
-                gap: 15px;
-            }
-            
-            .filters-left {
-                gap: 10px;
-            }
-            
-            .profile-section-right {
-                gap: 12px;
-            }
-            
-            .metric-compact {
-                min-width: 75px;
-                padding: 6px 10px;
-            }
-            
-            .conversion-box-dedicated {
-                padding: 10px 14px;
-                font-size: 18px;
-            }
-            
-            .stage-count-dynamic {
-                font-size: 32px;
-            }
-
-            .city-stage-count {
-                font-size: 20px;
-            }
-        }
-
-        @media (max-width: 1200px) {
-            .filter-row {
-                gap: 10px;
-            }
-            
-            .filters-left {
-                gap: 8px;
-            }
-            
-            .filter-compact {
-                min-width: 90px;
-            }
-            
-            .metric-compact {
-                min-width: 70px;
-                padding: 6px 8px;
-            }
-            
-            .metric-value-compact {
-                font-size: 14px;
-            }
-            
-            .conversion-box-dedicated {
-                padding: 8px 12px;
-                font-size: 16px;
-            }
-            
-            .stage-count-dynamic {
-                font-size: 30px;
-            }
-
-            .city-stage-count {
-                font-size: 18px;
-            }
+        /* ------------------------------------------------------------ responsive */
+        @media (max-width: 1320px) {
+            .grid-2-1, .grid-1-1 { grid-template-columns: 1fr; }
         }
 
         @media (max-width: 1024px) {
-            .main-dashboard-section {
-                grid-template-columns: 1fr;
-                gap: 25px;
-            }
-            
-            .city-funnels-section {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 20px;
-            }
-            
-            .charts-section {
-                grid-template-columns: 1fr;
-                gap: 25px;
-            }
-            
-            .filter-row {
-                flex-direction: column;
-                align-items: stretch;
-                gap: 15px;
-                min-height: auto;
-            }
-            
-            .dashboard-title {
-                text-align: center;
-                font-size: 16px;
-                min-width: auto;
-                max-width: none;
-            }
-            
-            .filters-left {
-                justify-content: center;
-                flex-wrap: wrap;
-                gap: 12px;
-            }
-            
-            .profile-section-right {
-                justify-content: center;
-                flex-wrap: wrap;
-            }
-            
-            .funnel-layout {
-                flex-direction: column;
-            }
-            
-            .funnel-container-pro {
-                width: 100%;
-            }
-            
-            .conversion-section {
-                width: 100%;
-                flex-direction: row;
-                justify-content: center;
-                gap: 15px;
-                padding: 15px 0;
-            }
-            
-            .conversion-box-dedicated {
-                margin: 0;
-                padding: 8px 12px;
-                font-size: 14px;
-            }
-            
-            .stage-count-dynamic {
-                font-size: 28px;
-            }
-
-            .city-stage-count {
-                font-size: 16px;
-            }
+            .command-bar { flex-wrap: wrap; }
+            .search-wrap { order: 3; max-width: none; flex-basis: 100%; }
+            .profile-section-right { margin-left: auto; }
         }
 
         @media (max-width: 768px) {
-            .sidebar {
-                width: 60px;
-            }
-            
-            .dashboard-content {
-                padding: 20px;
-            }
-            
-            .professional-filter-bar {
-                padding: 10px 15px;
-            }
-            
-            .dashboard-title {
-                font-size: 14px;
-                text-align: center;
-            }
-            
-            .filters-left {
-                flex-direction: column;
-                align-items: stretch;
-                gap: 10px;
-            }
-            
-            .filter-compact {
-                min-width: auto;
-            }
-            
-            .filter-actions {
-                gap: 8px;
-                min-width: auto;
-            }
-            
-            .profile-section-right {
-                flex-direction: column;
-                align-items: center;
-                gap: 12px;
-            }
-            
-            .metrics-compact {
-                flex-direction: row;
-                gap: 12px;
-                justify-content: center;
-            }
-            
-            .metric-compact {
-                min-width: 70px;
-                padding: 6px 10px;
-            }
-            
-            .metric-value-compact {
-                font-size: 14px;
-            }
-            
-            .stage-count-dynamic {
-                font-size: 26px;
-            }
-            
-            .metric-value-pro {
-                font-size: 36px;
-            }
-            
-            .metric-card-pro:nth-child(2) .metric-value-pro { font-size: 32px; }
-            .metric-card-pro:nth-child(3) .metric-value-pro { font-size: 28px; }
-            .metric-card-pro:nth-child(4) .metric-value-pro { font-size: 24px; }
-            
-            .city-funnels-section {
-                grid-template-columns: 1fr;
-                gap: 15px;
-            }
-            
-            .conversion-section {
-                flex-direction: column;
-                gap: 10px;
-            }
-            
-            .conversion-box-dedicated {
-                padding: 6px 10px;
-                font-size: 13px;
-            }
+            .sidebar { width: 60px; }
+            .sidebar .sidebar-header h2,
+            .sidebar .nav-links a span,
+            .sidebar .nav-section-label,
+            .sidebar .rail-foot { display: none; }
+            .sidebar .nav-links a { justify-content: center; padding: 11px 0; }
+            .sidebar.collapsed { width: 60px; }
 
-            .city-stage-count {
-                font-size: 14px;
-            }
-
-            #pieChart {
-                height: 300px !important;
-            }
+            .dashboard-content { padding: 13px 12px 22px; }
+            .command-bar, .professional-filter-bar { padding: 10px 12px; }
+            .metrics-compact { display: none; }
+            .fstage { grid-template-columns: 96px minmax(0, 1fr) 48px; }
+            .kpi-value { font-size: 24px; }
         }
 
         @media (max-width: 480px) {
-            .professional-filter-bar {
-                padding: 8px 10px;
-            }
-            
-            .dashboard-title {
-                font-size: 12px;
-                line-height: 1.3;
-            }
-            
-            .profile-avatar {
-                width: 30px;
-                height: 30px;
-                font-size: 10px;
-            }
-            
-            .profile-name-compact {
-                font-size: 11px;
-            }
-            
-            .metrics-compact {
-                flex-direction: column;
-                gap: 8px;
-            }
-            
-            .metric-compact {
-                min-width: auto;
-                padding: 6px 8px;
-            }
-            
-            .metric-value-compact {
-                font-size: 12px;
-            }
-            
-            .metric-label-compact {
-                font-size: 8px;
-            }
-            
-            .stage-count-dynamic {
-                font-size: 24px;
-            }
-            
-            .metric-value-pro {
-                font-size: 32px;
-            }
-            
-            .metric-card-pro:nth-child(2) .metric-value-pro { font-size: 28px; }
-            .metric-card-pro:nth-child(3) .metric-value-pro { font-size: 24px; }
-            .metric-card-pro:nth-child(4) .metric-value-pro { font-size: 20px; }
-            
-            .mis-table th,
-            .mis-table td {
-                padding: 8px 6px;
-                font-size: 10px;
-            }
-            
-            .conversion-box-dedicated {
-                padding: 5px 8px;
-                font-size: 12px;
-            }
-
-            .city-stage-count {
-                font-size: 12px;
-            }
-
-            .city-funnel-title {
-                font-size: 14px;
-            }
-
-            #pieChart {
-                height: 250px !important;
-            }
+            .filter-compact { flex: 1 1 100%; }
+            .filter-compact input, .filter-compact select { width: 100%; }
+            .filter-actions { flex: 1 1 100%; margin-left: 0; }
+            .btn-compact { flex: 1; }
+            .profile-card-compact { padding: 4px 10px 4px 4px; }
+            .city-row { grid-template-columns: 1fr; }
+            .fstage { grid-template-columns: 78px minmax(0, 1fr) 42px; }
         }
     </style>
 </head>
@@ -1423,7 +1043,6 @@
     <!-- Spinner Overlay -->
     <div class="spinner-overlay" id="spinnerOverlay">
         <div class="spinner-container">
-            <!-- Bars Spinner -->
             <div class="spinner-bars">
                 <div class="bar"></div>
                 <div class="bar"></div>
@@ -1431,483 +1050,492 @@
                 <div class="bar"></div>
                 <div class="bar"></div>
             </div>
-            
-            <div class="loading-text">Loading...</div>
+            <div class="loading-text">Loading data</div>
         </div>
     </div>
 
-    <!-- Left Sidebar Navigation -->
+    <!-- Navigation rail -->
     <div class="sidebar">
         <div class="sidebar-header">
-            <i class="sidebar-toggle">≡</i>
+            <i class="sidebar-toggle">&#9776;</i>
             <h2>CRM</h2>
         </div>
+
+        <div class="nav-section-label">Workspace</div>
         <div class="nav-links">
-            <a href="#" class="active">Dashboard</a>
-            <a href="#" class="allLeads">All Leads</a>
-            <a href="#" class="uploadLead">Upload Lead</a>
+            <a href="#" class="active"><b>&#9632;</b><span>Dashboard</span></a>
+            <a href="#" class="allLeads"><b>&#9776;</b><span>All Leads</span></a>
+            <a href="#" class="uploadLead"><b>&#43;</b><span>Upload Lead</span></a>
         </div>
+
+        <div class="nav-section-label">Report</div>
+        <div class="nav-links">
+            <a href="#" data-jump="secFunnel"><b>&#9662;</b><span>Sales Funnel</span></a>
+            <a href="#" data-jump="secSources"><b>&#9673;</b><span>Lead Sources</span></a>
+            <a href="#" data-jump="secCities"><b>&#9638;</b><span>City Split</span></a>
+            <a href="#" data-jump="secMis"><b>&#9644;</b><span>MIS Scoring</span></a>
+            <a href="#" data-jump="secRecon"><b>&#9707;</b><span>Reconciliation</span></a>
+            <a href="#" data-jump="secTable"><b>&#9636;</b><span>Lead Explorer</span></a>
+        </div>
+
+        <div class="rail-foot">American Hairline<br>CRM Analytics</div>
     </div>
 
-    <!-- Main Content Area -->
+    <!-- Main -->
     <div class="main-content">
-        <!-- Professional Compact Filter Bar -->
-        <div class="professional-filter-bar">
-            <div class="filter-row">
-                <div class="dashboard-title">
-                    CRM Dashboard
-                </div>
-                
-                <div class="filters-left">
-                    <div class="filter-compact hide">
-                        <label for="startDate">Start Date</label>
-                        <input type="date" id="startDate">
-                    </div>
-                    <div class="filter-compact hide">
-                        <label for="endDate">End Date</label>
-                        <input type="date" id="endDate">
-                    </div>
-                    <div class="filter-compact">
-                        <label for="period">Date</label>
-                        <select id="period">
-                            <option value="Current Week">Current Week</option>
-                            <option value="Last Week">Last Week</option>
-                            <option value="Today">Today</option>
-                            <option value="Yesterday">Yesterday</option>
-                            <option value="Current Month">Current Month</option>
-                            <option value="Last Month">Last Month</option>
-                            <option value="Custom">Custom</option>
-                        </select>
-                    </div>
 
-                    <div class="filter-compact">
-                        <label for="cityFilter">City</label>
-                        <select id="cityFilter">
-                            <option value="">All Cities</option>
-                            <option value="Mumbai">Mumbai</option>
-                            <option value="Delhi">Delhi</option>
-                            <option value="Bangalore">Bangalore</option>
-                            <option value="Others">Others</option>
-                        </select>
-                    </div>
-                    <div class="filter-compact">
-                        <label for="platformFilter">Platform</label>
-                        <!-- Options mirror PLATFORM_CATEGORIES in platformFilter.html -->
-                        <select id="platformFilter">
-                            <option value="">All Platforms</option>
-                            <option value="Incoming">Incoming</option>
-                            <option value="Website">Website</option>
-                            <option value="Flexi Funnel">Flexi Funnel</option>
-                            <option value="Instagram">Instagram</option>
-                            <option value="Social Media">Social Media</option>
-                            <option value="Gallabox">Gallabox</option>
-                            <option value="Whatsapp Ads">Whatsapp Ads</option>
-                            <option value="Ebook">Ebook</option>
-                            <option value="Referral">Referral</option>
-                            <option value="Manual Sheet Entry">Manual Sheet Entry</option>
-                            <option value="Miscall">Miscall</option>
-                            <option value="Unmapped">Unmapped</option>
-                        </select>
-                    </div>
-                    <div class="filter-actions">
-                        <button class="btn-compact btn-apply-compact" id="applyFilters">Apply</button>
-                        <button class="btn-compact btn-refresh-compact" id="resetFilter">Reset</button>
+        <!-- Command bar -->
+        <div class="command-bar">
+            <div class="dashboard-title">
+                CRM Performance
+                <small id="rangeCaption">Loading&hellip;</small>
+            </div>
+
+            <div class="search-wrap">
+                <i>&#9906;</i>
+                <input type="text" id="globalSearch" autocomplete="off"
+                       placeholder="Search name, mobile, lead ID, city, status, platform&hellip;">
+                <button class="search-clear" id="searchClear" title="Clear search">&times;</button>
+            </div>
+
+            <div class="profile-section-right">
+                <div class="profile-card-compact">
+                    <div class="profile-avatar" id="headerProfileIcon">&#128100;</div>
+                    <div class="profile-info-compact">
+                        <div class="profile-name-compact" id="headerProfileName">All</div>
+                        <div class="profile-role-compact" id="headerProfileDesignation">CRM Executive</div>
                     </div>
                 </div>
-                
-                <div class="profile-section-right">
-                    <div class="profile-card-compact">
-                        <div class="profile-avatar" id="headerProfileIcon">👤</div>
-                        <div class="profile-info-compact">
-                            <div class="profile-name-compact" id="headerProfileName">All</div>
-                            <div class="profile-role-compact" id="headerProfileDesignation">CRM Executive</div>
-                        </div>
+                <div class="metrics-compact">
+                    <div class="metric-compact">
+                        <div class="metric-label-compact">Last Week MIS</div>
+                        <div class="metric-value-compact" id="headerMisScoring">&ndash;</div>
                     </div>
-                    
-                    <div class="metrics-compact">
-                        <div class="metric-compact">
-                            <div class="metric-label-compact">Last Week Mis Score</div>
-                            <div class="metric-value-compact" id="headerMisScoring">NaN</div>
-                        </div>
-                        <div class="metric-compact">
-                            <div class="metric-label-compact">Current Week Conversion Ratio</div>
-                            <div class="metric-value-compact" id="headerConversionRatio">68%</div>
-                        </div>
+                    <div class="metric-compact">
+                        <div class="metric-label-compact">Conversion</div>
+                        <div class="metric-value-compact" id="headerConversionRatio">0%</div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Dashboard Content -->
+        <!-- Filter bar -->
+        <div class="professional-filter-bar">
+            <div class="filter-row">
+                <div class="filter-compact">
+                    <label for="period">Date</label>
+                    <select id="period">
+                        <option value="Current Week">Current Week</option>
+                        <option value="Last Week">Last Week</option>
+                        <option value="Today">Today</option>
+                        <option value="Yesterday">Yesterday</option>
+                        <option value="Current Month">Current Month</option>
+                        <option value="Last Month">Last Month</option>
+                        <option value="Last 90 Days">Last 90 Days</option>
+                        <option value="Custom">Custom</option>
+                    </select>
+                </div>
+
+                <div class="filter-compact hide">
+                    <label for="startDate">From</label>
+                    <input type="date" id="startDate">
+                </div>
+
+                <div class="filter-compact hide">
+                    <label for="endDate">To</label>
+                    <input type="date" id="endDate">
+                </div>
+
+                <!-- Admin only. Hidden for everyone else, and the server already
+                     restricts a non-Admin fetch to their own leads. -->
+                <div class="filter-compact hide" id="crmFilterWrap">
+                    <label for="crmFilter">CRM</label>
+                    <select id="crmFilter"><option value="">All CRMs</option></select>
+                </div>
+
+                <div class="filter-compact">
+                    <label for="cityFilter">City</label>
+                    <select id="cityFilter">
+                        <option value="">All Cities</option>
+                        <option value="Mumbai">Mumbai</option>
+                        <option value="Delhi">Delhi</option>
+                        <option value="Bangalore">Bangalore</option>
+                        <option value="Jaipur">Jaipur</option>
+                        <option value="Others">Others</option>
+                    </select>
+                </div>
+
+                <div class="filter-compact">
+                    <label for="platformFilter">Platform</label>
+                    <!-- Options mirror PLATFORM_CATEGORIES in platformFilter.html -->
+                    <select id="platformFilter">
+                        <option value="">All Platforms</option>
+                        <option value="Incoming">Incoming</option>
+                        <option value="Website">Website</option>
+                        <option value="Flexi Funnel">Flexi Funnel</option>
+                        <option value="Instagram">Instagram</option>
+                        <option value="Social Media">Social Media</option>
+                        <option value="Gallabox">Gallabox</option>
+                        <option value="Whatsapp Ads">Whatsapp Ads</option>
+                        <option value="Ebook">Ebook</option>
+                        <option value="Referral">Referral</option>
+                        <option value="Manual Sheet Entry">Manual Sheet Entry</option>
+                        <option value="Miscall">Miscall</option>
+                        <option value="Unmapped">Unmapped</option>
+                    </select>
+                </div>
+
+                <div class="filter-compact">
+                    <label for="statusFilter">Lead Status</label>
+                    <select id="statusFilter"><option value="">All Statuses</option></select>
+                </div>
+
+                <div class="filter-compact">
+                    <label for="qualFilter">Qualification</label>
+                    <select id="qualFilter">
+                        <option value="">All</option>
+                        <option value="Q">Qualified</option>
+                        <option value="NQ">Not Qualified</option>
+                    </select>
+                </div>
+
+                <div class="filter-compact">
+                    <label for="sourceTypeFilter">Source Type</label>
+                    <select id="sourceTypeFilter">
+                        <option value="">All</option>
+                        <option value="Paid">Paid</option>
+                        <option value="Organic">Organic</option>
+                        <option value="__blank">Untagged</option>
+                    </select>
+                </div>
+
+                <div class="filter-actions">
+                    <button class="btn-compact btn-apply-compact" id="applyFilters">Apply</button>
+                    <button class="btn-compact btn-refresh-compact" id="resetFilter">Reset</button>
+                </div>
+            </div>
+
+            <div class="filter-meta" id="filterMeta"></div>
+        </div>
+
+        <!-- Report canvas -->
         <div class="dashboard-content">
-            <!-- Main Dashboard Section: Professional Funnel + Right Metrics -->
-            <div class="main-dashboard-section">
-                <!-- Professional Sales Funnel -->
-                <div class="professional-funnel">
-                    <div class="funnel-header-pro">
-                        <h3 class="funnel-title-pro">Sales Funnel</h3>
+
+            <!-- KPI strip -->
+            <section class="kpi-strip">
+                <div class="kpi" style="--kc:var(--k1)" data-drill="leads" role="button" tabindex="0">
+                    <span class="kpi-label">Total Leads</span>
+                    <div class="kpi-value num" id="kpiLeads">0</div>
+                    <div class="kpi-foot"><span id="kpiLeadsFoot">vs target 100</span></div>
+                </div>
+                <div class="kpi" style="--kc:var(--k7)" data-drill="qualified" role="button" tabindex="0">
+                    <span class="kpi-label">Qualified Leads</span>
+                    <div class="kpi-value num" id="kpiQualified">0</div>
+                    <div class="kpi-foot"><span class="pill pill-flat num" id="kpiQualRate">0%</span><span>of all leads</span></div>
+                </div>
+                <div class="kpi" style="--kc:var(--k2)" data-drill="connected" role="button" tabindex="0">
+                    <span class="kpi-label">Connected</span>
+                    <div class="kpi-value num" id="kpiConnected">0</div>
+                    <div class="kpi-foot"><span class="pill pill-flat num" id="kpiConnRate">0%</span><span>contact rate</span></div>
+                </div>
+                <div class="kpi" style="--kc:var(--k3)" data-drill="booked" role="button" tabindex="0">
+                    <span class="kpi-label">Consultation Booked</span>
+                    <div class="kpi-value num" id="kpiBooked">0</div>
+                    <div class="kpi-foot"><span class="pill pill-flat num" id="kpiBookRate">0%</span><span>of leads</span></div>
+                </div>
+                <div class="kpi" style="--kc:var(--k4)" data-drill="visited" role="button" tabindex="0">
+                    <span class="kpi-label">Consultation Visited</span>
+                    <div class="kpi-value num" id="kpiVisited">0</div>
+                    <div class="kpi-foot"><span class="pill pill-flat num" id="kpiVisitRate">0%</span><span>of booked</span></div>
+                </div>
+                <div class="kpi" style="--kc:var(--k5)" data-drill="orders" role="button" tabindex="0">
+                    <span class="kpi-label">Orders Booked</span>
+                    <div class="kpi-value num" id="kpiOrders">0</div>
+                    <div class="kpi-foot"><span id="kpiRevenue">&#8377;0</span></div>
+                </div>
+                <div class="kpi" style="--kc:var(--warn)" data-drill="pending" role="button" tabindex="0">
+                    <span class="kpi-label">Pending Follow-up</span>
+                    <div class="kpi-value num" id="pendingFollowup">0</div>
+                    <div class="kpi-foot"><span id="kpiFollowFoot">overdue, all dates</span></div>
+                </div>
+                <div class="kpi" style="--kc:var(--k6)" data-drill="lostdead" role="button" tabindex="0">
+                    <span class="kpi-label">Lost / Dead</span>
+                    <div class="kpi-value num" id="kpiLostDead">0</div>
+                    <div class="kpi-foot"><span class="pill pill-flat num" id="kpiLostRate">0%</span><span>of leads</span></div>
+                </div>
+            </section>
+
+            <!-- Trend + sources -->
+            <section class="grid-2-1">
+                <div class="card">
+                    <div class="card-head">
+                        <div class="card-title">Lead Flow Over Time</div>
+                        <div class="card-sub" id="trendSub">&nbsp;</div>
                     </div>
-                    <div class="funnel-layout">
-                        <!-- Funnel Stages Container - 80% width -->
-                        <div class="funnel-container-pro">
-                            <!-- New Leads Stage -->
-                            <div class="funnel-stage-row">
-                                <div class="stage-label-external" id="newLeadsExternal">No of Leads</div>
-                                <div class="funnel-stage-dynamic stage-new-leads" id="newLeadsBar" style="width: 100%;">
-                                    <div class="stage-content-container">
-                                        <div class="stage-label-internal" id="newLeadsInternal">New Leads</div>
-                                        <div class="stage-count-dynamic" id="funnelNewLeads">100</div>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <!-- Connected Stage -->
-                            <div class="funnel-stage-row">
-                                <div class="stage-label-external" id="connectedExternal">Connected</div>
-                                <div class="funnel-stage-dynamic stage-connected" id="connectedBar" style="width: 80%;">
-                                    <div class="stage-content-container">
-                                        <div class="stage-label-internal" id="connectedInternal">Connected</div>
-                                        <div class="stage-count-dynamic" id="funnelContacted">50</div>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <!-- Consultation Booked Stage -->
-                            <div class="funnel-stage-row">
-                                <div class="stage-label-external" id="bookedExternal">Consultation Booked</div>
-                                <div class="funnel-stage-dynamic stage-booked" id="bookedBar" style="width: 19%;">
-                                    <div class="stage-content-container">
-                                        <div class="stage-label-internal" id="bookedInternal">Consultation Booked</div>
-                                        <div class="stage-count-dynamic" id="funnelBooked">25</div>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <!-- Consultation Visited Stage -->
-                            <div class="funnel-stage-row">
-                                <div class="stage-label-external" id="visitedExternal">Consultation Visited</div>
-                                <div class="funnel-stage-dynamic stage-visited" id="visitedBar" style="width: 13%;">
-                                    <div class="stage-content-container">
-                                        <div class="stage-label-internal" id="visitedInternal">Consultation Visited</div>
-                                        <div class="stage-count-dynamic" id="funnelVisited">5</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Conversion Section - 20% width -->
-                        <div class="conversion-section">
-                            <div class="conversion-box-dedicated conv-1" id="funnelContactedConversion">80%</div>
-                            <div class="conversion-box-dedicated conv-2" id="funnelBookedConversion">24%</div>
-                            <div class="conversion-box-dedicated conv-3" id="funnelVisitedConversion">67%</div>
-                        </div>
+                    <div class="card-body">
+                        <div class="chart-box h-trend"><canvas id="trendChart"></canvas></div>
                     </div>
                 </div>
 
-                <!-- Right Side Professional Metrics -->
-                <div class="right-metrics-pro">
-                    <div class="metric-card-pro">
-                        <div class="metric-info-pro">
-                            <h3>Follow Up</h3>
-                            <div class="metric-value-pro" id="followUp">74</div>
-                        </div>
+                <div class="card" id="secSources">
+                    <div class="card-head">
+                        <div class="card-title">Lead Sources</div>
+                        <div class="card-sub" id="sourcesSub">&nbsp;</div>
                     </div>
-
-                    <div class="metric-card-pro">
-                        <div class="metric-info-pro">
-                            <h3>Overall Past / Pending Follow up</h3>
-                            <div class="metric-value-pro" id="pendingFollowup">927</div>
-                        </div>
-                    </div>
-
-                    <div class="metric-card-pro">
-                        <div class="metric-info-pro">
-                            <h3>Lost Lead</h3>
-                            <div class="metric-value-pro" id="lostLeads">6</div>
-                        </div>
-                    </div>
-
-                    <div class="metric-card-pro">
-                        <div class="metric-info-pro">
-                            <h3>Dead</h3>
-                            <div class="metric-value-pro" id="deadLeads">4</div>
-                        </div>
+                    <div class="card-body">
+                        <div class="chart-box h-donut"><canvas id="pieChart"></canvas></div>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <!-- City Funnels Section -->
-            <div class="city-funnels-section">
-                <!-- Mumbai Funnel -->
-                <div class="city-funnel">
-                    <div class="city-funnel-header">
-                        <h3 class="city-funnel-title">Mumbai (In person)</h3>
+            <!-- Funnel + rings -->
+            <section class="grid-2-1" id="secFunnel">
+                <div class="card">
+                    <div class="card-head">
+                        <div class="card-title">Sales Funnel</div>
+                        <div class="card-sub">Stage counts, share of total, and stage-to-stage drop-off</div>
                     </div>
-                    <div class="city-funnel-container">
-                        <!-- Total Leads -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external mumbai-total-external">Total Leads</div>
-                            <div class="city-funnel-stage city-total-leads" id="mumbaiTotalBar" style="width: 100%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal mumbai-total-internal">Total Leads</div>
-                                    <div class="city-stage-count" id="mumbaiTotalLeads">45</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Consultation Booked -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external mumbai-booked-external">Consultation Booked</div>
-                            <div class="city-funnel-stage city-booked" id="mumbaiBookedBar" style="width: 60%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal mumbai-booked-internal">Consultation Booked</div>
-                                    <div class="city-stage-count" id="mumbaiBookedLeads">27</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Consultation Visited -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external mumbai-visited-external">Consultation Visited</div>
-                            <div class="city-funnel-stage city-visited" id="mumbaiVisitedBar" style="width: 40%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal mumbai-visited-internal">Consultation Visited</div>
-                                    <div class="city-stage-count" id="mumbaiVisitedLeads">18</div>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="card-body">
+                        <div class="funnel" id="funnelWrap"></div>
                     </div>
                 </div>
 
-                <!-- Delhi Funnel -->
-                <div class="city-funnel">
-                    <div class="city-funnel-header">
-                        <h3 class="city-funnel-title">Delhi (In person)</h3>
+                <div class="card">
+                    <div class="card-head">
+                        <div class="card-title">Conversion Rates</div>
                     </div>
-                    <div class="city-funnel-container">
-                        <!-- Total Leads -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external delhi-total-external">Total Leads</div>
-                            <div class="city-funnel-stage city-total-leads" id="delhiTotalBar" style="width: 100%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal delhi-total-internal">Total Leads</div>
-                                    <div class="city-stage-count" id="delhiTotalLeads">32</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Consultation Booked -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external delhi-booked-external">Consultation Booked</div>
-                            <div class="city-funnel-stage city-booked" id="delhiBookedBar" style="width: 50%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal delhi-booked-internal">Consultation Booked</div>
-                                    <div class="city-stage-count" id="delhiBookedLeads">16</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Consultation Visited -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external delhi-visited-external">Consultation Visited</div>
-                            <div class="city-funnel-stage city-visited" id="delhiVisitedBar" style="width: 25%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal delhi-visited-internal">Consultation Visited</div>
-                                    <div class="city-stage-count" id="delhiVisitedLeads">8</div>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="card-body">
+                        <div class="rings" id="ringsWrap"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Cities + status mix -->
+            <section class="grid-1-1" id="secCities">
+                <div class="card">
+                    <div class="card-head">
+                        <div class="card-title">City Performance</div>
+                        <div class="card-sub">Booked counted from consultation type</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="city-grid" id="cityWrap"></div>
                     </div>
                 </div>
 
-                <!-- Bangalore Funnel -->
-                <div class="city-funnel">
-                    <div class="city-funnel-header">
-                        <h3 class="city-funnel-title">Bangalore (In person)</h3>
+                <div class="card">
+                    <div class="card-head">
+                        <div class="card-title">Lead Status Mix</div>
+                        <div class="card-sub" id="statusSub">&nbsp;</div>
                     </div>
-                    <div class="city-funnel-container">
-                        <!-- Total Leads -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external bangalore-total-external">Total Leads</div>
-                            <div class="city-funnel-stage city-total-leads" id="bangaloreTotalBar" style="width: 100%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal bangalore-total-internal">Total Leads</div>
-                                    <div class="city-stage-count" id="bangaloreTotalLeads">28</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Consultation Booked -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external bangalore-booked-external">Consultation Booked</div>
-                            <div class="city-funnel-stage city-booked" id="bangaloreBookedBar" style="width: 75%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal bangalore-booked-internal">Consultation Booked</div>
-                                    <div class="city-stage-count" id="bangaloreBookedLeads">21</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Consultation Visited -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external bangalore-visited-external">Consultation Visited</div>
-                            <div class="city-funnel-stage city-visited" id="bangaloreVisitedBar" style="width: 43%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal bangalore-visited-internal">Consultation Visited</div>
-                                    <div class="city-stage-count" id="bangaloreVisitedLeads">12</div>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="card-body">
+                        <div class="chart-box h-donut"><canvas id="statusChart"></canvas></div>
                     </div>
                 </div>
+            </section>
 
-                <!-- Others Funnel -->
-                <div class="city-funnel">
-                    <div class="city-funnel-header">
-                        <h3 class="city-funnel-title">Video Consultation</h3>
-                    </div>
-                    <div class="city-funnel-container">
-                        <!-- Total Leads -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external others-total-external">Total Leads</div>
-                            <div class="city-funnel-stage city-total-leads" id="othersTotalBar" style="width: 100%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal others-total-internal">Total Leads</div>
-                                    <div class="city-stage-count" id="othersTotalLeads">15</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Consultation Booked -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external others-booked-external">Consultation Booked</div>
-                            <div class="city-funnel-stage city-booked" id="othersBookedBar" style="width: 33%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal others-booked-internal">Consultation Booked</div>
-                                    <div class="city-stage-count" id="othersBookedLeads">5</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Consultation Visited -->
-                        <div class="city-funnel-stage-row">
-                            <div class="city-stage-label-external others-visited-external">Consultation Visited</div>
-                            <div class="city-funnel-stage city-visited" id="othersVisitedBar" style="width: 20%;">
-                                <div class="city-stage-content">
-                                    <div class="city-stage-label-internal others-visited-internal">Consultation Visited</div>
-                                    <div class="city-stage-count" id="othersVisitedLeads">3</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+            <!-- MIS -->
+            <section class="card" id="secMis">
+                <div class="card-head">
+                    <div class="card-title">MIS Scoring &ndash; Planned vs Actual</div>
+                    <div class="card-sub">Targets are fixed per period and are not scaled by the date filter</div>
                 </div>
-            </div>
-
-            <!-- Charts Section: Pie Chart + MIS -->
-            <div class="charts-section">
-                <!-- Lead Sources Pie Chart -->
-                <div class="pie-chart-container">
-                    <div class="chart-header">
-                        <h3 class="chart-title">Lead Sources</h3>
-                    </div>
-                    <canvas id="pieChart" style="height: 400px; max-height: 400px;"></canvas>
-                </div>
-
-                <!-- MIS Section -->
-                <div class="mis-section">
-                    <div class="mis-header">
-                        <h3 class="mis-title">CRM Conversion (MIS)</h3>
-                        <p class="mis-subtitle">Performance tracking with planned vs actual metrics</p>
-                    </div>
+                <div class="card-body">
                     <table class="mis-table">
                         <thead>
                             <tr>
-                                <th>Metrics</th>
+                                <th>Metric</th>
                                 <th>Actual</th>
                                 <th>Planned</th>
+                                <th>Attainment</th>
                                 <th>Score</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            <tr>
-                                <td class="metric-name">No of Leads</td>
-                                <td class="actual-value" id="actualLeads">120</td>
-                                <td class="planned-value">100</td>
-                                <td class="score-value score-positive" id="scoreLeads">90%</td>
-                            </tr>
-                            <tr>
-                                <td class="metric-name">Consultation Booked</td>
-                                <td class="actual-value" id="actualCB">69</td>
-                                <td class="planned-value">70</td>
-                                <td class="score-value score-neutral" id="scoreConsultationBooked">98%</td>
-                            </tr>
-                            <tr>
-                                <td class="metric-name">Conversion Ratio</td>
-                                <td class="actual-value" id="actualConversion">58%</td>
-                                <td class="planned-value">70%</td>
-                                <td class="score-value score-negative" id="scoreConversionRatio">-17%</td>
-                            </tr>
-                            <tr>
-                                <td class="metric-name">Consultation Visited</td>
-                                <td class="actual-value" id="actualCV">41</td>
-                                <td class="planned-value">56</td>
-                                <td class="score-value score-negative" id="scoreConsultationVisited">-27%</td>
-                            </tr>
-                            <tr>
-                                <td class="metric-name">Visit Conversion Ratio</td>
-                                <td class="actual-value" id="actualConversionVisit">59%</td>
-                                <td class="planned-value">80%</td>
-                                <td class="score-value score-negative" id="scoreVisitConversion">-26%</td>
-                            </tr>
-                        </tbody>
+                        <tbody id="misBody"></tbody>
                     </table>
                 </div>
-            </div>
+            </section>
+
+            <!-- Booking / visit reconciliation -->
+            <section class="card" id="secRecon">
+                <div class="card-head">
+                    <div class="card-title">Booking &amp; Visit Reconciliation</div>
+                    <div class="table-tools">
+                        <div class="seg" id="reconMode">
+                            <button data-mode="date" class="on">By date</button>
+                            <button data-mode="month">By month</button>
+                        </div>
+                        <button class="btn-export" id="reconExport">Export CSV</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="recon-scroll">
+                        <table class="recon-table">
+                            <thead>
+                                <tr>
+                                    <th id="reconDateHead">Date</th>
+                                    <th>Booked</th>
+                                    <th>Attended</th>
+                                    <th>No-show</th>
+                                    <th>Upcoming</th>
+                                    <th>Show rate</th>
+                                    <th>Visits on day</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reconBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="recon-legend">
+                        <b>Booked</b> counts appointments whose <code>Consultation Booked Date</code> (column O) falls on that day.
+                        Each one is then exactly one of <b>Attended</b> (<code>Consultation Visited Date</code>, column P, is filled),
+                        <b>No-show</b> (the appointment day has passed and P is still empty) or
+                        <b>Upcoming</b> (the appointment is today or later and P is still empty) &mdash;
+                        so <code>Booked = Attended + No-show + Upcoming</code> on every row.
+                        <b>Visits on day</b> is counted separately, from column P, so a client booked for the 5th who walked in on the 7th
+                        is Attended on the 5th but appears under Visits on the 7th.
+                        Rows are picked by column O or P landing inside the selected date range, <b>not</b> by Lead Date.
+                        Click any row to list those appointments below.
+                    </div>
+                </div>
+            </section>
+
+            <!-- Lead explorer -->
+            <section class="card" id="secTable">
+                <div class="card-head">
+                    <div class="card-title">Lead Explorer</div>
+                    <div class="table-tools">
+                        <span class="chip chip-muted" id="tableCount">0 leads</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="drill-note" id="drillNote"></div>
+                    <div class="table-scroll">
+                        <table class="lead-table">
+                            <thead>
+                                <tr id="leadHead"></tr>
+                            </thead>
+                            <tbody id="leadBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="pager">
+                        <div class="pager-info" id="pagerInfo">&nbsp;</div>
+                        <div class="pager-btns">
+                            <button id="pagePrev">&larr; Prev</button>
+                            <button id="pageNext">Next &rarr;</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
         </div>
     </div>
-
     <script>
-// ================================
-// CRM Dashboard - Unified JS File
-// ================================
+/* ============================================================================
+   Person Dashboard
+   Data comes from three Apps Script calls, unchanged:
+     retriveLeadData2   -> JSON string, array of row objects, keys = lowercased
+                           "Leads Data" headers ("lead date", "assigned to", ...)
+     retriveConsData    -> JSON string, array of "Consultation Booked Logs" rows
+     getLatestWeekEndData -> JSON string, array of raw "MIS Data" rows
+   ========================================================================== */
 
-/* ========== Utility Functions ========== */
+/* ---------------------------------------------------------------- constants */
+const PLANNED = { leads: 100, booked: 70, conversion: 70, visited: 56, visitConversion: 80 };
+
+const CITY_ORDER = ["Mumbai", "Delhi", "Bangalore", "Jaipur", "Others"];
+
+const CITY_NOTE = {
+  Mumbai: "In person", Delhi: "In person", Bangalore: "In person",
+  Jaipur: "In person", Others: "Video / other"
+};
+
+/* Statuses treated as "not yet reached" when counting Connected. */
+const UNREACHED = ["Ringing / Busy", "Not Reachable"];
+
+/* Statuses that keep a lead in the follow-up pipeline. */
+const FOLLOWUP_STATUSES = ["Warm Lead", "Cold Lead 1", "Cold Lead 2", "Deferred Lead", "Ringing / Busy", "Not Reachable"];
+
+const PALETTE = ["#118DFF", "#12239E", "#E66C37", "#0F7B55", "#6B007B", "#E044A7",
+                 "#744EC2", "#D9B300", "#C4314B", "#197278", "#8E6C8A", "#5A6B7B"];
+
+const STATUS_TONE = {
+  "consultation visited": "tag-good",
+  "consultation booked": "tag-info",
+  "warm lead": "tag-warn",
+  "cold lead 1": "tag-warn",
+  "cold lead 2": "tag-warn",
+  "deferred lead": "tag-warn",
+  "ringing / busy": "tag-mute",
+  "not reachable": "tag-mute",
+  "new lead": "tag-info",
+  "lost": "tag-bad",
+  "dead": "tag-bad",
+  "not visited lost": "tag-bad"
+};
+
+const TABLE_COLUMNS = [
+  { key: "lead date",                 label: "Lead Date", type: "date", strong: false },
+  { key: "lead unique id",            label: "Lead ID",   type: "text", strong: true  },
+  { key: "client name",               label: "Client",    type: "text", strong: true  },
+  { key: "mobile no",                 label: "Mobile",    type: "text", strong: false },
+  { key: "city",                      label: "City",      type: "text", strong: false },
+  { key: "platform",                  label: "Platform",  type: "text", strong: false },
+  { key: "lead status",               label: "Status",    type: "tag",  strong: false },
+  { key: "lead qualification",        label: "Qual.",     type: "qual", strong: false },
+  { key: "source type",               label: "Source",    type: "text", strong: false },
+  { key: "follow up date",            label: "Follow Up", type: "date", strong: false },
+  { key: "consultation booked date",  label: "Booked On", type: "date", strong: false },
+  { key: "order booked status",       label: "Order",     type: "tag",  strong: false }
+];
+
+const PAGE_SIZE = 50;
+
+/* ------------------------------------------------------------------ helpers */
+function txt(v) { return (v === null || v === undefined) ? "" : String(v).trim(); }
+function low(v) { return txt(v).toLowerCase(); }
+function num(v) {
+  const n = Number(String(v === null || v === undefined ? "" : v).replace(/[^0-9.\-]/g, ""));
+  return isFinite(n) ? n : 0;
+}
+function pct(a, b) { return b ? (a / b) * 100 : 0; }
+function fmtPct(v, d) { return `${v.toFixed(d === undefined ? 0 : d)}%`; }
+function fmtInt(v) { return Math.round(v).toLocaleString("en-IN"); }
+function fmtMoney(v) { return `₹${Math.round(v).toLocaleString("en-IN")}`; }
+
 function formatDateToYMD(date) {
-  const y = date.getFullYear(), m = String(date.getMonth()+1).padStart(2, '0'), d = String(date.getDate()).padStart(2, '0');
+  const y = date.getFullYear(), m = String(date.getMonth() + 1).padStart(2, "0"), d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
 
+/* Accepts the ISO strings the Sheets export produces and the dd/mm/yyyy text
+   that hand-typed cells contain. Unchanged from the previous dashboard. */
 function parseLeadDateString(s) {
   if (!s) return null;
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return new Date(s);
-  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  const m = String(s).match(/^(\d{2})\/(\d{2})\/(\d{4})/);
   return m ? new Date(`${m[3]}-${m[2]}-${m[1]}`) : new Date(s);
 }
 
-function getTextWidth(text, font) {
-  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
-  ctx.font = font;
-  return ctx.measureText(text).width;
+function fmtCell(value, type) {
+  const raw = txt(value);
+  if (!raw) return "–";
+  if (type === "date") {
+    const d = parseLeadDateString(raw);
+    if (!d || isNaN(d.getTime())) return raw;
+    return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  }
+  return raw;
 }
 
-function checkTextOverflow(textEl, containerEl) {
-  if (!textEl || !containerEl) return false;
-  const style = getComputedStyle(textEl), font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  return getTextWidth(textEl.textContent, font) > containerEl.clientWidth - 60;
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-/* ========== Sidebar & Spinner ========== */
-document.addEventListener('DOMContentLoaded', () => {
-  const sidebar = document.querySelector('.sidebar'), toggleBtn = document.querySelector('.sidebar-toggle');
-  if (sidebar) sidebar.classList.add('collapsed');
-  if (toggleBtn) toggleBtn.addEventListener('click', () => sidebar.classList.toggle('collapsed'));
-  initializeFilters();
-  updateFunnelDisplay();
-  updateConversionRatios();
-});
+function setText(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
 
-
-/* ========== Auth ========== */
+/* ---------------------------------------------------------------------- auth */
 function readLoggedUser() {
   try {
     const raw = localStorage.getItem("loggedInUser");
@@ -1926,6 +1554,33 @@ function redirectToLogin() {
 
 const loggedUser = readLoggedUser() || { username: "", permission: "User" };
 
+/* checkLogin() copies column C of the Users sheet into `permission`, and that
+   column holds "All" for the owner account and "CRM Executive" for everyone
+   else -- it has never held the literal "Admin" this page used to test for.
+   Matched trimmed and case-insensitively. Anything not on this list, including
+   a blank or a mis-pasted cell, is treated as a plain user. */
+const ADMIN_PERMISSIONS = ["all", "admin", "administrator"];
+const isAdmin = ADMIN_PERMISSIONS.indexOf(low(loggedUser.permission)) !== -1;
+
+/* The permission cell is hand-maintained and at least one row currently holds
+   a credential that was pasted into the wrong column. Never render that cell
+   verbatim: only show it when it reads like a role name, otherwise fall back.
+   This is a display guard, not an access check -- isAdmin above is the gate. */
+function roleLabel(permission) {
+  const p = txt(permission);
+  return /^[A-Za-z][A-Za-z \-\/]{0,23}$/.test(p) ? p : "CRM Executive";
+}
+
+/* Whose leads the page is reporting on.
+   Only an Admin may change this. For everyone else it is pinned to their own
+   username no matter what the DOM says, and the server fetch below is already
+   restricted to their leads, so the dropdown can never widen access. */
+function selectedPerson() {
+  if (!isAdmin) return loggedUser.username;
+  const el = document.getElementById("crmFilter");
+  return el ? el.value : "";
+}
+
 function hideSpinner() {
   const spinner = document.getElementById("spinnerOverlay");
   if (spinner) {
@@ -1934,14 +1589,21 @@ function hideSpinner() {
   }
 }
 
-/* ========== State & Data Fetching ========== */
+/* --------------------------------------------------------------------- state */
 let allLeads = [], allConsultations = [], misDataPerson = [];
+let viewLeads = [], viewConsultations = [];
+let tableRows = [], tablePage = 0, searchQuery = "", activeDrill = null;
+let sortKey = "lead date", sortDir = -1;
+const charts = {};
 
+/* ----------------------------------------------------------------- data load */
 if (!loggedUser.username) {
   hideSpinner();
   redirectToLogin();
 } else if (typeof google !== "undefined" && google.script) {
-  const fetchParams = loggedUser.permission !== "Admin" && loggedUser.username
+  /* An admin account pulls every CRM's leads; everyone else stays scoped to
+     their own on the server, which is what actually enforces the boundary. */
+  const fetchParams = (!isAdmin && loggedUser.username)
     ? { assignedTo: loggedUser.username }
     : {};
   crmApi.invokeGas("retriveLeadData2", fetchParams).then(onLeadsFetched).catch((err) => {
@@ -1950,14 +1612,53 @@ if (!loggedUser.username) {
   });
 }
 
+/* retriveLeadData2 / retriveConsData build each row as obj[heading.toLowerCase()],
+   with no trim, so any stray whitespace in the sheet's header row becomes part of
+   the key and every lookup for that column silently returns undefined. That is
+   how "Lead Qualification" and "Source Type" read as empty while the sheet held
+   values. Normalise the keys once on arrival: strip non-breaking spaces, trim,
+   and collapse runs of whitespace. */
+function normaliseKey(k) {
+  return String(k).replace(/[   ]/g, " ").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function normaliseRows(rows, label) {
+  if (!Array.isArray(rows)) return [];
+  const renamed = new Set();
+
+  const out = rows.map(row => {
+    if (!row || typeof row !== "object") return row;
+    const clean = {};
+    Object.keys(row).forEach(k => {
+      const nk = normaliseKey(k);
+      if (nk === "") return;                 // trailing unnamed columns
+      if (nk !== k) renamed.add(`"${k}" -> "${nk}"`);
+      /* A real key always wins over one that only matched after cleaning. */
+      if (!(nk in clean) || (k === nk)) clean[nk] = row[k];
+    });
+    return clean;
+  });
+
+  if (renamed.size) {
+    console.warn(`[${label}] header keys needed cleaning; fix the sheet header row:`,
+                 Array.from(renamed));
+  }
+  return out;
+}
+
 function onLeadsFetched(data) {
-  allLeads = JSON.parse(data);
-  crmApi.invokeGas("retriveConsData").then(onConsultationsFetched).catch((err) => console.error("retriveConsData failed", err));
+  allLeads = normaliseRows(JSON.parse(data), "Leads Data");
+  crmApi.invokeGas("retriveConsData").then(onConsultationsFetched).catch((err) => {
+    console.error("retriveConsData failed", err);
+    hideSpinner();
+  });
 }
 
 function onConsultationsFetched(data) {
-  allConsultations = JSON.parse(data);
-  refreshDashboardForCurrentWeek();
+  allConsultations = normaliseRows(JSON.parse(data), "Consultation Booked Logs");
+  populateCrmFilter();
+  populateStatusFilter();
+  applyCurrentFilters();
   crmApi.invokeGas("getLatestWeekEndData").then(onMisFetched).catch((err) => {
     console.error("getLatestWeekEndData failed", err);
     hideSpinner();
@@ -1969,12 +1670,9 @@ function onMisFetched(data) {
   try {
     const misData = typeof data === "string" ? JSON.parse(data || "[]") : (data || []);
     misDataPerson = Array.isArray(misData)
-      ? misData.map(r => ({ name: String(r[0] || "").toLowerCase(), score: r[3] }))
+      ? misData.map(r => ({ name: low(r[0]), score: r[3] }))
       : [];
-    console.log(misDataPerson);
-    if (typeof updateHeaderProfile === "function" && typeof loggedUser !== "undefined" && loggedUser) {
-      updateHeaderProfile(loggedUser.username);
-    }
+    updateHeaderProfile(selectedPerson());
   } catch (err) {
     console.error("onMisFetched error", err);
   } finally {
@@ -1982,411 +1680,13 @@ function onMisFetched(data) {
   }
 }
 
-/* ========== Date Helpers ========== */
+/* --------------------------------------------------------------- date ranges */
 function getCurrentWeekRange() {
   const today = new Date(), first = today.getDate() - today.getDay(),
         sunday = new Date(today.setDate(first)), saturday = new Date(sunday.getTime() + 6 * 86400000);
   sunday.setHours(0, 0, 0, 0);
   saturday.setHours(23, 59, 59, 999);
   return { start: sunday, end: saturday };
-}
-
-function filterByCriteria(start, end, person, city, platform) {
-  const inRange = lead => {
-    const d = parseLeadDateString(lead["lead date"]);
-    return d && d >= start && d <= end;
-  };
-
-  const inRangeConsultation = lead => {
-    const d = parseLeadDateString(lead["timestamp"]);
-    return d && d >= start && d <= end;
-  };
-
-  const match = lead => {
-    const crmMatch = person ? lead["assigned to"] === person : true;
-    const cityMatch = city ? (city === 'Others'
-      ? !["Mumbai", "Delhi", "Bangalore"].includes(lead.city)
-      : lead.city === city) : true;
-    const platformMatch = matchesPlatform(lead.platform, platform);
-    return inRange(lead) && crmMatch && cityMatch && platformMatch;
-  };
-
-  const matchConsultation = lead => {
-    const crmMatch = person ? lead["assigned to"] === person : true;
-    const cityMatch = city ? (city === 'Others'
-      ? !["Mumbai", "Delhi", "Bangalore"].includes(lead.city)
-      : lead.city === city) : true;
-    const platformMatch = matchesPlatform(lead.platform, platform);
-    return inRangeConsultation(lead) && crmMatch && cityMatch && platformMatch;
-  };
-
-  return {
-    leads: allLeads.filter(match),
-    consultations: allConsultations.filter(matchConsultation)
-  };
-}
-
-/* ========== Dashboard Rendering ========== */
-function refreshDashboardForCurrentWeek() {
-  const { start, end } = getCurrentWeekRange();
-  const { leads, consultations } = filterByCriteria(start, end, loggedUser.username, '', '');
-  updateDashboard(leads, consultations);
-}
-
-function updateDashboard(leads, consultations) {
-  const total = leads.length,
-        visited = leads.filter(l => l["lead status"] === "Consultation Visited").length,
-        contacted = leads.filter(l => !["Ringing / Busy","Not Reachable"].includes(l["lead status"])).length,
-        followup = leads.filter(l => ["Warm Lead","Cold Lead 1","Cold Lead 2","Deferred Lead","Ringing / Busy","Not Reachable"].includes(l["lead status"])).length,
-        lost = leads.filter(l => l["lead status"] === "Lost").length,
-        dead = leads.filter(l => l["lead status"] === "Dead").length,
-        booked = consultations.length;
-
-  setText("funnelNewLeads", total);
-  setText("funnelContacted", contacted);
-  setText("funnelBooked", booked);
-  setText("funnelVisited", visited);
-  setText("followUp", followup);
-  setText("lostLeads", lost);
-  setText("deadLeads", dead);
-
-const todaysDate = new Date();
-todaysDate.setHours(0, 0, 0, 0); // Set today's date to midnight (no time part)
-console.log(todaysDate)
-// Filter the leads where the "lead date" is less than or equal to today's date and the status is one of the specified ones
-const filteredAllPendingLeads = allLeads.filter(lead => {
-  const leadDate = new Date(lead["follow up date"]);
-
- // Sanitize lead status (trim, case-insensitive check)
-  const validStatuses = ["Warm Lead", "Cold Lead 1", "Cold Lead 2", "Deferred Lead", "Ringing / Busy", "Not Reachable"];
-  const leadStatus = lead["lead status"]?.trim().toLowerCase();
-
-  // Check if the lead status is valid and the date condition is met
-  return leadDate <= todaysDate && validStatuses.some(status => status.toLowerCase() === leadStatus) && loggedUser.username === lead["assigned to"];
-});
-
-document.getElementById("pendingFollowup").textContent = filteredAllPendingLeads.length;
-
- 
-  setHeaderConversion(total, booked);
-  updateMIS("scoreLeads", total, 100);
-  updateMIS("scoreConsultationBooked", booked, 70);
-
-  const conversionPercent = total ? (booked / total) * 100 : 0;
-  updateMIS("scoreConversionRatio", conversionPercent, 70);
-
-  updateMIS("scoreConsultationVisited", visited, 56);
-
-  const visitConversionPercent = booked ? (visited / booked) * 100 : 0;
-  updateMIS("scoreVisitConversion", visitConversionPercent, 80);
-
-  updateMISTable(total, booked, conversionPercent, visited, visitConversionPercent);
-
-  updateFunnelDisplay();
-  updateConversionRatios();
-  createPieChart(leads);
-  adjustCityFunnels(leads, consultations);
-
-}
-
-/* ========== UI Helpers ========== */
-function setText(id, value) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = isNaN(value) ? value : Math.round(value);
-}
-
-function setHeaderConversion(total, booked) {
-  const el = document.getElementById("headerConversionRatio");
-  if (!el) return;
-  const conv = total ? Math.round((booked / total) * 100) : 0;
-  el.textContent = `${conv}%`;
-  el.className = conv >= 70 ? 'metric-value-compact positive' : 'metric-value-compact negative';
-}
-
-function updateMIS(id, actual, planned) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const score = (((actual / planned) * 100) - 100).toFixed(2);
-  el.textContent = `${score}%`;
-  el.className = score >= -5 ? 'score-value score-positive'
-                    : score >= -20 ? 'score-value score-neutral'
-                    : 'score-value score-negative';
-}
-
-function updateMISTable(total, booked, convPercent, visited, visitConvPercent) {
-  setText("actualLeads", total);
-  setText("actualCB", booked);
-  setText("actualConversion", `${convPercent.toFixed(2)}%`);
-  setText("actualCV", visited);
-  setText("actualConversionVisit", `${visitConvPercent.toFixed(2)}%`);
-}
-
-/* ========== Funnel Display ========== */
-function updateFunnelDisplay() {
-  const stages = [
-    { id: "funnelNewLeads", bar: "newLeadsBar", internal: "newLeadsInternal", external: "newLeadsExternal" },
-    { id: "funnelContacted", bar: "connectedBar", internal: "connectedInternal", external: "connectedExternal" },
-    { id: "funnelBooked", bar: "bookedBar", internal: "bookedInternal", external: "bookedExternal" },
-    { id: "funnelVisited", bar: "visitedBar", internal: "visitedInternal", external: "visitedExternal" }
-  ];
-
-  const values = stages.map(s => parseInt(document.getElementById(s.id)?.textContent) || 0);
-  const maxVal = Math.max(...values, 1);
-
-  stages.forEach((s, i) => {
-    const width = (values[i] / maxVal) * 100;
-    const bar = document.getElementById(s.bar);
-    if (bar) bar.style.width = `${width}%`;
-
-    const internal = document.getElementById(s.internal), external = document.getElementById(s.external);
-    if (internal && external) {
-      if (width > 30) { internal.classList.add("show"); external.classList.remove("show"); }
-      else { internal.classList.remove("show"); external.classList.add("show"); }
-    }
-  });
-}
-
-function updateConversionRatios() {
-  const a = parseInt(document.getElementById("funnelNewLeads").textContent) || 0,
-        b = parseInt(document.getElementById("funnelContacted").textContent) || 0,
-        c = parseInt(document.getElementById("funnelBooked").textContent) || 0;
-        d = parseInt(document.getElementById("funnelVisited").textContent) || 0;
-
-  setText("funnelContactedConversion", a ? `${Math.round((b / a) * 100)}%` : "0%");
-  setText("funnelBookedConversion", a ? `${Math.round((c / b) * 100)}%` : "0%");
-  setText("funnelVisitedConversion", a ? `${Math.round((d / c) * 100)}%` : "0%");
-}
-
-/* ========== City Funnel ========== */
-function adjustCityFunnels(leads, consultations) {
-  const cities = ["Mumbai","Delhi","Bangalore","Others"];
-  const stats = cities.reduce((acc, city) => ({ ...acc, [city]: { total:0, booked:0, visited:0 } }), {});
-
-  leads.forEach(l => {
-    const c = categorizeCity(l.city);
-    stats[c].total++;
-    if (l["lead status"] === "Consultation Visited") stats[c].visited++;
-  });
-
-  consultations.forEach((cn)=>{
-    if(cn["consultation type"] === "In-person"){
-      stats["Mumbai"].booked++;
-    }else if(cn["consultation type"] === "Delhi (In-person)"){
-      stats["Delhi"].booked++
-    }else if(cn["consultation type"] === "Bangalore (In-person)"){
-      stats["Bangalore"].booked++
-    }else{
-      stats["Others"].booked++
-    }
-  });
-
-  cities.forEach(city => {
-    const key = city.toLowerCase();
-    const { total, booked, visited } = stats[city];
-    const bookedPct = total ? (booked / total) * 100 : 0;
-    const visitedPct = total ? (visited / total) * 100 : 0;
-
-    setText(`${key}TotalLeads`, total);
-    setText(`${key}BookedLeads`, booked);
-    setText(`${key}VisitedLeads`, visited);
-
-    const bookedBar = document.getElementById(`${key}BookedBar`);
-    const visitedBar = document.getElementById(`${key}VisitedBar`);
-    if (bookedBar) bookedBar.style.width = `${Math.max(bookedPct, 15)}%`;
-    if (visitedBar) visitedBar.style.width = `${Math.max(visitedPct, 10)}%`;
-
-    toggleCityLabel(`${key}-booked`, bookedPct);
-    toggleCityLabel(`${key}-visited`, visitedPct);
-  });
-}
-
-
-function categorizeCity(c) {
-  if (!c) return "Others";
-  const lc = c.toLowerCase();
-  if (lc.includes("mumbai") || lc.includes("bombay")) return "Mumbai";
-  if (lc.includes("delhi")) return "Delhi";
-  if (lc.includes("bangalore") || lc.includes("bengaluru")) return "Bangalore";
-  return "Others";
-}
-
-function toggleCityLabel(base, pct) {
-  const internal = document.querySelector(`.${base}-internal`),
-        external = document.querySelector(`.${base}-external`);
-  if (internal && external) {
-    if (pct < 30 || checkTextOverflow(internal, internal.parentElement.parentElement)) {
-      internal.classList.remove("show");
-      external.classList.add("show");
-    } else {
-      internal.classList.add("show");
-      external.classList.remove("show");
-    }
-  }
-}
-
-/* ========== Pie Chart ========== */
-function createPieChart(leads) {
-  const canvas = document.getElementById('pieChart');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-
-  const counts = {};
-  leads.forEach(l => {
-    const platform = l.platform || 'Unknown';
-    counts[platform] = (counts[platform] || 0) + 1;
-  });
-
-  const labels = Object.keys(counts),
-        data = Object.values(counts),
-        colors = ['#FF6384','#36A2EB','#FFCE56','#4BC0C0','#9966FF','#FF9F40'];
-
-  if (window.leadSourceChart) window.leadSourceChart.destroy();
-
-  window.leadSourceChart = new Chart(ctx, {
-    type: 'pie',
-    data: {
-      labels,
-      datasets: [{
-        data,
-        backgroundColor: colors.slice(0, labels.length),
-        borderColor: '#fff',
-        borderWidth: 2
-      }]
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        legend: {
-          position: 'bottom',
-          labels: { font: { size: 12 }, usePointStyle: true }
-        },
-        tooltip: {
-          callbacks: {
-            label: function(context) {
-              const label = context.label || '';
-              const value = context.raw || 0;
-              return `${label}: ${value}`;
-            }
-          }
-        },
-        datalabels: {
-          display: function(context) {
-            const value = context.dataset.data[context.dataIndex];
-            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-            return (value / total) > 0.15;
-          },
-          color: '#fff',
-          font: { weight: 'bold', size:14 },
-          formatter: function(value, context) {
-            const label = context.chart.data.labels[context.dataIndex];
-            return `${label}: ${value}`;
-          }
-        }
-      }
-    },
-    plugins: [ChartDataLabels]
-  });
-}
-
-
-/* ========== Filter Logic ========== */
-function initializeFilters() {
-  const period = document.getElementById("period"),
-        startInput = document.getElementById("startDate"),
-        endInput = document.getElementById("endDate"),
-        applyBtn = document.getElementById("applyFilters"),
-        resetBtn = document.getElementById("resetFilter");
-
-  period?.addEventListener('change', () => {
-    const show = period.value === "Custom";
-    startInput.closest('.filter-compact')?.classList.toggle('hide', !show);
-    endInput.closest('.filter-compact')?.classList.toggle('hide', !show);
-  });
-
-  applyBtn?.addEventListener('click', () => {
-    let range = { start: new Date(), end: new Date() };
-    const now = getCurrentWeekRange(), val = period.value;
-
-    switch (val) {
-      case "Last Week": range = getOffsetWeek(-1); break;
-      case "Today": range = getSingleDate(0); break;
-      case "Yesterday": range = getSingleDate(-1); break;
-      case "Current Month": range = getMonthRange(0); break;
-      case "Last Month": range = getMonthRange(-1); break;
-      case "Custom":
-        if (!startInput.value || !endInput.value) return alert("Select dates.");
-        range.start = new Date(startInput.value);
-        range.start.setHours(0,0,0,0);
-        range.end = new Date(endInput.value);
-        range.end.setHours(23,59,59,999);
-        break;
-      default: range = now;
-    }
-
-    const city = document.getElementById("cityFilter").value,
-          pf = document.getElementById("platformFilter").value;
-    const { leads, consultations } = filterByCriteria(range.start, range.end, loggedUser.username, city, pf);
-
-    updateHeaderProfile(loggedUser.username);
-    updateDashboard(leads, consultations);
-    const todaysDate = new Date();
-    todaysDate.setHours(0, 0, 0, 0);
-
-
-if(loggedUser.username === ""){
-const filteredAllPendingLeads = allLeads.filter(lead => {
-  const leadDate = new Date(lead["follow up date"]);
-
- // Sanitize lead status (trim, case-insensitive check)
-  const validStatuses = ["Warm Lead", "Cold Lead 1", "Cold Lead 2", "Deferred Lead", "Ringing / Busy", "Not Reachable"];
-  const leadStatus = lead["lead status"]?.trim().toLowerCase();
-
-  // Check if the lead status is valid and the date condition is met
-  return leadDate <= todaysDate && validStatuses.some(status => status.toLowerCase() === leadStatus);
-
-});
-document.getElementById("pendingFollowup").textContent = filteredAllPendingLeads.length;
-}else {
-  const filteredAllPendingLeads = allLeads.filter(lead => {
-  const leadDate = new Date(lead["follow up date"]);
-
- // Sanitize lead status (trim, case-insensitive check)
-  const validStatuses = ["Warm Lead", "Cold Lead 1", "Cold Lead 2", "Deferred Lead", "Ringing / Busy", "Not Reachable"];
-  const leadStatus = lead["lead status"]?.trim().toLowerCase();
-
-  // Check if the lead status is valid and the date condition is met
-  return leadDate <= todaysDate && validStatuses.some(status => status.toLowerCase() === leadStatus) && lead["assigned to"] === loggedUser.username;
-
-});
-document.getElementById("pendingFollowup").textContent = filteredAllPendingLeads.length;
-}
-  });
-
-  resetBtn?.addEventListener('click', () => {
-    startInput.value = endInput.value = "";
-    period.value = "Current Week";
-    document.querySelectorAll('#startDate, #endDate').forEach(el => el.closest('.filter-compact')?.classList.add('hide'));
-    document.getElementById("cityFilter").value = "";
-    document.getElementById("platformFilter").value = "";
-    document.getElementById("headerMisScoring").textContent = "NaN";
-    document.getElementById("headerMisScoring").className = "metric-value-compact";
-    refreshDashboardForCurrentWeek();
-
-    const todaysDate = new Date();
-    todaysDate.setHours(0, 0, 0, 0);
-    const filteredAllPendingLeads = allLeads.filter(lead => {
-    const leadDate = new Date(lead["follow up date"]);
-    
-    // Sanitize lead status (trim, case-insensitive check)
-    const validStatuses = ["Warm Lead", "Cold Lead 1", "Cold Lead 2", "Deferred Lead", "Ringing / Busy", "Not Reachable"];
-    const leadStatus = lead["lead status"]?.trim().toLowerCase();
-    
-    // Check if the lead status is valid and the date condition is met
-    return leadDate <= todaysDate && validStatuses.some(status=> status.toLowerCase() === leadStatus);
-    
-      });
-      document.getElementById("pendingFollowup").textContent = filteredAllPendingLeads.length;
-  });
 }
 
 function getOffsetWeek(offset) {
@@ -2397,78 +1697,1152 @@ function getOffsetWeek(offset) {
 }
 
 function getSingleDate(offset) {
-  const d = new Date(); d.setDate(d.getDate()+offset);
-  d.setHours(0,0,0,0); const e = new Date(d); e.setHours(23,59,59,999);
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  d.setHours(0, 0, 0, 0);
+  const e = new Date(d);
+  e.setHours(23, 59, 59, 999);
   return { start: d, end: e };
 }
 
 function getMonthRange(offset) {
   const now = new Date(), y = now.getFullYear(), m = now.getMonth() + offset;
-  const s = new Date(y, m, 1, 0,0,0,0), e = new Date(y, m+1, 0, 23,59,59,999);
+  return { start: new Date(y, m, 1, 0, 0, 0, 0), end: new Date(y, m + 1, 0, 23, 59, 59, 999) };
+}
+
+function getLastNDays(n) {
+  const e = new Date(); e.setHours(23, 59, 59, 999);
+  const s = new Date(); s.setDate(s.getDate() - (n - 1)); s.setHours(0, 0, 0, 0);
   return { start: s, end: e };
 }
 
-/* ========== Profile Header Updates ========== */
-function updateHeaderProfile(person) {
-  const imgUrls = {
-    rahul: 'https://lh3.googleusercontent.com/d/18isY2bArhNWZOQIaogJtSCgpMr_k-wQN=s200',
-    sharin: 'https://lh3.googleusercontent.com/d/1VoEMZcmbGGdoeeXRm0Yt7uQy1zMq5iZa=s200',
-    all: 'https://lh3.googleusercontent.com/d/1AJNywxCx-Q7UIn0M7gYHpyIPUBn6cp10=s200'
-  };
-  const nameKey = person.toLowerCase() || 'all';
-  const photo = imgUrls[nameKey] || imgUrls['all'];
-
-  const iconEl = document.getElementById('headerProfileIcon'),
-        nameEl = document.getElementById('headerProfileName'),
-        roleEl = document.getElementById('headerProfileDesignation'),
-        misEl = document.getElementById('headerMisScoring');
-
-  nameEl.textContent = person || 'N/A';
-  roleEl.textContent = 'CRM Executive';
-  if (iconEl) iconEl.innerHTML = `<img src="${photo}" alt="Profile">`;
-
-  if (!person) {
-    misEl.textContent = 'NaN';
-    misEl.className = 'metric-value-compact';
-    return;
-  }
-
-  const pdata = misDataPerson.find(p => p.name === person.toLowerCase());
-  console.log("Person Found :")
-  console.log(pdata)
-  if (pdata) {
-    const scorePct = pdata.score * 100;
-    misEl.textContent = `${scorePct.toFixed(0)}%`;
-    misEl.className = scorePct >= -5 ? 'metric-value-compact positive'
-                        : scorePct >= -20 ? 'metric-value-compact neutral'
-                                         : 'metric-value-compact negative';
-  }else {
-    misEl.textContent = 'NaN';
-    misEl.className = 'metric-value-compact';
+function resolveRange() {
+  const period = document.getElementById("period").value;
+  switch (period) {
+    case "Last Week":    return getOffsetWeek(-1);
+    case "Today":        return getSingleDate(0);
+    case "Yesterday":    return getSingleDate(-1);
+    case "Current Month":return getMonthRange(0);
+    case "Last Month":   return getMonthRange(-1);
+    case "Last 90 Days": return getLastNDays(90);
+    case "Custom": {
+      const s = document.getElementById("startDate").value,
+            e = document.getElementById("endDate").value;
+      if (!s || !e) return null;
+      const start = new Date(s); start.setHours(0, 0, 0, 0);
+      const end = new Date(e);   end.setHours(23, 59, 59, 999);
+      return { start, end };
+    }
+    default: return getCurrentWeekRange();
   }
 }
 
-/* ========== Error Handling ========== */
-window.addEventListener('error', e => {
-  console.error('Dashboard Error:', e.message);
-  const spinner = document.getElementById('spinnerOverlay');
-  if (spinner) { spinner.style.opacity = '0'; spinner.style.visibility = 'hidden'; }
+/* ------------------------------------------------------------------ grouping */
+function categorizeCity(c) {
+  const lc = low(c);
+  if (!lc) return "Others";
+  if (lc.includes("mumbai") || lc.includes("bombay")) return "Mumbai";
+  if (lc.includes("delhi") || lc.includes("dehli")) return "Delhi";
+  if (lc.includes("bangalore") || lc.includes("banglore") || lc.includes("bengaluru")) return "Bangalore";
+  if (lc.includes("jaipur")) return "Jaipur";
+  return "Others";
+}
+
+function consultationCity(type) {
+  const t = low(type);
+  if (t === "in-person") return "Mumbai";
+  if (t.includes("delhi")) return "Delhi";
+  if (t.includes("bangalore") || t.includes("bengaluru")) return "Bangalore";
+  if (t.includes("jaipur")) return "Jaipur";
+  return "Others";
+}
+
+/* ------------------------------------------------------------------ filtering */
+function readFilters() {
+  return {
+    person:     selectedPerson(),
+    city:       document.getElementById("cityFilter").value,
+    platform:   document.getElementById("platformFilter").value,
+    status:     document.getElementById("statusFilter").value,
+    qual:       document.getElementById("qualFilter").value,
+    sourceType: document.getElementById("sourceTypeFilter").value
+  };
+}
+
+function filterByCriteria(start, end, person, f) {
+  const inRange = (lead, field) => {
+    const d = parseLeadDateString(lead[field]);
+    return d && !isNaN(d.getTime()) && d >= start && d <= end;
+  };
+
+  const sharedMatch = lead => {
+    if (person && lead["assigned to"] !== person) return false;
+    if (f.city) {
+      if (categorizeCity(lead.city) !== f.city) return false;
+    }
+    if (!matchesPlatform(lead.platform, f.platform)) return false;
+    return true;
+  };
+
+  const leadMatch = lead => {
+    if (!inRange(lead, "lead date")) return false;
+    if (!sharedMatch(lead)) return false;
+    if (f.status && txt(lead["lead status"]) !== f.status) return false;
+    if (f.qual && txt(lead["lead qualification"]) !== f.qual) return false;
+    if (f.sourceType) {
+      const st = txt(lead["source type"]);
+      if (f.sourceType === "__blank" ? st !== "" : st !== f.sourceType) return false;
+    }
+    return true;
+  };
+
+  const consMatch = row => inRange(row, "timestamp") && sharedMatch(row);
+
+  return {
+    leads: allLeads.filter(leadMatch),
+    consultations: allConsultations.filter(consMatch)
+  };
+}
+
+/* The overdue follow-up worklist deliberately ignores the date filter: it is a
+   worklist, not a period metric. Same rule as the previous dashboard. */
+function pendingFollowupLeads() {
+  const person = selectedPerson();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const valid = FOLLOWUP_STATUSES.map(s => s.toLowerCase());
+
+  return allLeads.filter(lead => {
+    const d = parseLeadDateString(lead["follow up date"]);
+    if (!d || isNaN(d.getTime()) || d > today) return false;
+    if (valid.indexOf(low(lead["lead status"])) === -1) return false;
+    if (person && lead["assigned to"] !== person) return false;
+    return true;
+  });
+}
+
+function countPendingFollowups() { return pendingFollowupLeads().length; }
+
+/* --------------------------------------------------------------- orchestration */
+function applyCurrentFilters() {
+  const range = resolveRange();
+  if (!range) { alert("Select both Custom dates."); return; }
+  currentRange = range;
+
+  const f = readFilters();
+  const res = filterByCriteria(range.start, range.end, f.person, f);
+
+  viewLeads = res.leads;
+  viewConsultations = res.consultations;
+
+  renderRangeCaption(range);
+  renderFilterChips(range, f);
+  renderKpis();
+  renderFunnel();
+  renderRings();
+  renderTrendChart(range);
+  renderSourcesChart();
+  renderStatusChart();
+  renderCities();
+  renderMis();
+  renderRecon(range);
+
+  tablePage = 0;
+  rebuildTable();
+  updateHeaderProfile(selectedPerson());
+}
+
+/* -------------------------------------------------------------------- metrics */
+function computeMetrics() {
+  const leads = viewLeads;
+  const total     = leads.length;
+  const visited   = leads.filter(l => txt(l["lead status"]) === "Consultation Visited").length;
+  const contacted = leads.filter(l => UNREACHED.indexOf(txt(l["lead status"])) === -1).length;
+  const followup  = leads.filter(l => FOLLOWUP_STATUSES.indexOf(txt(l["lead status"])) !== -1).length;
+  const lost      = leads.filter(l => txt(l["lead status"]) === "Lost").length;
+  const dead      = leads.filter(l => txt(l["lead status"]) === "Dead").length;
+  const qualified = leads.filter(l => txt(l["lead qualification"]).toUpperCase() === "Q").length;
+  const ordered   = leads.filter(l => txt(l["order booked status"]) === "Booked");
+  const revenue   = ordered.reduce((sum, l) => sum + num(l["sales amount"]), 0);
+  const booked    = viewConsultations.length;
+
+  return {
+    total, visited, contacted, followup, lost, dead, qualified, booked,
+    orders: ordered.length, revenue,
+    conversion: pct(booked, total),
+    visitConversion: pct(visited, booked)
+  };
+}
+
+function scoreOf(actual, planned) { return ((actual / planned) * 100) - 100; }
+function scoreClass(score) { return score >= -5 ? "score-positive" : score >= -20 ? "score-neutral" : "score-negative"; }
+function pillClass(score)  { return score >= -5 ? "pill-good"      : score >= -20 ? "pill-warn"     : "pill-bad"; }
+
+/* ----------------------------------------------------------------- KPI render */
+function renderKpis() {
+  const m = computeMetrics();
+
+  setText("kpiLeads", fmtInt(m.total));
+  setText("kpiQualified", fmtInt(m.qualified));
+  setText("kpiConnected", fmtInt(m.contacted));
+  setText("kpiBooked", fmtInt(m.booked));
+  setText("kpiVisited", fmtInt(m.visited));
+  setText("kpiOrders", fmtInt(m.orders));
+  setText("kpiLostDead", fmtInt(m.lost + m.dead));
+  setText("pendingFollowup", fmtInt(countPendingFollowups()));
+
+  setText("kpiQualRate",  fmtPct(pct(m.qualified, m.total)));
+  setText("kpiConnRate",  fmtPct(pct(m.contacted, m.total)));
+  setText("kpiBookRate",  fmtPct(m.conversion));
+  setText("kpiVisitRate", fmtPct(m.visitConversion));
+  setText("kpiLostRate",  fmtPct(pct(m.lost + m.dead, m.total)));
+  setText("kpiRevenue",   m.revenue ? fmtMoney(m.revenue) : "no revenue booked");
+  setText("kpiFollowFoot", `${fmtInt(m.followup)} in pipeline this period`);
+
+  const leadScore = scoreOf(m.total, PLANNED.leads);
+  const foot = document.getElementById("kpiLeadsFoot");
+  if (foot) {
+    foot.innerHTML = `<span class="pill ${pillClass(leadScore)} num">${leadScore >= 0 ? "+" : ""}${leadScore.toFixed(0)}%</span>
+                      <span>vs target ${PLANNED.leads}</span>`;
+  }
+
+  [["kpiQualRate", pct(m.qualified, m.total), 25],
+   ["kpiConnRate", pct(m.contacted, m.total), 80],
+   ["kpiBookRate", m.conversion, PLANNED.conversion],
+   ["kpiVisitRate", m.visitConversion, PLANNED.visitConversion]].forEach(([id, value, target]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = "pill num " + (value >= target ? "pill-good" : value >= target * 0.6 ? "pill-warn" : "pill-bad");
+  });
+
+  const lostEl = document.getElementById("kpiLostRate");
+  if (lostEl) {
+    const r = pct(m.lost + m.dead, m.total);
+    lostEl.className = "pill num " + (r <= 25 ? "pill-good" : r <= 45 ? "pill-warn" : "pill-bad");
+  }
+
+  const convEl = document.getElementById("headerConversionRatio");
+  if (convEl) {
+    convEl.textContent = fmtPct(m.conversion);
+    convEl.className = "metric-value-compact " + (m.conversion >= PLANNED.conversion ? "positive" : "negative");
+  }
+}
+
+/* -------------------------------------------------------------- funnel render */
+function renderFunnel() {
+  const m = computeMetrics();
+  const stages = [
+    { name: "New Leads",           value: m.total,     color: "var(--k1)" },
+    { name: "Connected",           value: m.contacted, color: "var(--k2)" },
+    { name: "Consultation Booked", value: m.booked,    color: "var(--k3)" },
+    { name: "Consultation Visited",value: m.visited,   color: "var(--k4)" }
+  ];
+
+  const max = Math.max(...stages.map(s => s.value), 1);
+  const wrap = document.getElementById("funnelWrap");
+  if (!wrap) return;
+
+  wrap.innerHTML = stages.map((s, i) => {
+    const width = Math.max((s.value / max) * 100, 4);
+    const share = pct(s.value, m.total);
+    const prev = i === 0 ? null : stages[i - 1].value;
+    const dropPct = prev ? 100 - pct(s.value, prev) : 0;
+    const drop = (prev && prev > 0 && s.value < prev)
+      ? `<div class="fstage-drop">drop-off from ${escapeHtml(stages[i - 1].name)}: <b>${dropPct.toFixed(0)}%</b> (${fmtInt(prev - s.value)} leads)</div>`
+      : "";
+    return `
+      <div class="fstage">
+        <div class="fstage-name">${escapeHtml(s.name)}</div>
+        <div class="fstage-track">
+          <div class="fstage-fill" style="--fc:${s.color}; width:${width}%"><span class="num">${fmtInt(s.value)}</span></div>
+        </div>
+        <div class="fstage-pct num">${fmtPct(share)}</div>
+      </div>${drop}`;
+  }).join("");
+}
+
+/* --------------------------------------------------------------- rings render */
+function renderRings() {
+  const m = computeMetrics();
+  const rings = [
+    { name: "Contact Rate",  value: pct(m.contacted, m.total), desc: "Connected out of all leads",        color: "var(--k2)", target: 80 },
+    { name: "Booking Rate",  value: m.conversion,              desc: `Booked out of all leads · target ${PLANNED.conversion}%`, color: "var(--k3)", target: PLANNED.conversion },
+    { name: "Visit Rate",    value: m.visitConversion,         desc: `Visited out of booked · target ${PLANNED.visitConversion}%`, color: "var(--k4)", target: PLANNED.visitConversion },
+    { name: "Qualified Rate",value: pct(m.qualified, m.total), desc: "Marked Q out of all leads",          color: "var(--k7)", target: 25 }
+  ];
+
+  const wrap = document.getElementById("ringsWrap");
+  if (!wrap) return;
+
+  wrap.innerHTML = rings.map(r => {
+    const capped = Math.max(0, Math.min(100, r.value));
+    return `
+      <div class="ring-row">
+        <div class="ring" style="--p:${capped.toFixed(1)}; --rc:${r.color}; position:relative"><b class="num">${fmtPct(r.value)}</b></div>
+        <div class="ring-meta">
+          <div class="ring-name">${escapeHtml(r.name)}</div>
+          <div class="ring-desc">${r.desc}</div>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+/* -------------------------------------------------------------- city breakdown */
+function renderCities() {
+  const stats = {};
+  CITY_ORDER.forEach(c => stats[c] = { total: 0, booked: 0, visited: 0 });
+
+  viewLeads.forEach(l => {
+    const c = categorizeCity(l.city);
+    stats[c].total++;
+    if (txt(l["lead status"]) === "Consultation Visited") stats[c].visited++;
+  });
+
+  viewConsultations.forEach(cn => { stats[consultationCity(cn["consultation type"])].booked++; });
+
+  const maxTotal = Math.max(...CITY_ORDER.map(c => stats[c].total), 1);
+  const wrap = document.getElementById("cityWrap");
+  if (!wrap) return;
+
+  wrap.innerHTML = CITY_ORDER.map(city => {
+    const s = stats[city];
+    const rows = [
+      { k: "Leads",   v: s.total,   w: pct(s.total, maxTotal),   c: "var(--k1)" },
+      { k: "Booked",  v: s.booked,  w: pct(s.booked, maxTotal),  c: "var(--k3)" },
+      { k: "Visited", v: s.visited, w: pct(s.visited, maxTotal), c: "var(--k4)" }
+    ].map(b => `
+      <div class="cbar">
+        <div class="cbar-k">${b.k}</div>
+        <div class="cbar-t"><div class="cbar-f" style="--cc:${b.c}; width:${Math.max(b.w, b.v ? 2 : 0)}%"></div></div>
+        <div class="cbar-v num">${fmtInt(b.v)}</div>
+      </div>`).join("");
+
+    return `
+      <div class="city-row">
+        <div class="city-name">${escapeHtml(city)}<small>${CITY_NOTE[city]}</small></div>
+        <div class="city-bars">${rows}</div>
+      </div>`;
+  }).join("");
+}
+
+/* ------------------------------------------------------------------ MIS table */
+function renderMis() {
+  const m = computeMetrics();
+  const rows = [
+    { name: "No of Leads",           actual: m.total,           planned: PLANNED.leads,           suffix: "" },
+    { name: "Consultation Booked",   actual: m.booked,          planned: PLANNED.booked,          suffix: "" },
+    { name: "Conversion Ratio",      actual: m.conversion,      planned: PLANNED.conversion,      suffix: "%" },
+    { name: "Consultation Visited",  actual: m.visited,         planned: PLANNED.visited,         suffix: "" },
+    { name: "Visit Conversion Ratio",actual: m.visitConversion, planned: PLANNED.visitConversion, suffix: "%" }
+  ];
+
+  const body = document.getElementById("misBody");
+  if (!body) return;
+
+  body.innerHTML = rows.map(r => {
+    const score = scoreOf(r.actual, r.planned);
+    const attain = Math.max(0, Math.min(100, pct(r.actual, r.planned)));
+    const bar = attain >= 95 ? "ok" : attain >= 80 ? "mid" : "low";
+    const actualText = r.suffix === "%" ? `${r.actual.toFixed(2)}%` : fmtInt(r.actual);
+    return `
+      <tr>
+        <td class="metric-name">${escapeHtml(r.name)}</td>
+        <td class="actual-value num">${actualText}</td>
+        <td class="planned-value num">${r.planned}${r.suffix}</td>
+        <td><div class="prog"><i class="${bar}" style="width:${attain.toFixed(1)}%"></i></div></td>
+        <td class="score-value num ${scoreClass(score)}">${score >= 0 ? "+" : ""}${score.toFixed(2)}%</td>
+      </tr>`;
+  }).join("");
+}
+
+/* --------------------------------------------------------------------- charts */
+function destroyChart(key) {
+  if (charts[key]) { charts[key].destroy(); charts[key] = null; }
+}
+
+function renderTrendChart(range) {
+  const canvas = document.getElementById("trendChart");
+  if (!canvas) return;
+
+  const days = Math.max(1, Math.round((range.end - range.start) / 86400000) + 1);
+  const byMonth = days > 62;
+
+  const keyOf = d => byMonth
+    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
+    : formatDateToYMD(d);
+
+  const buckets = new Map();
+  for (let i = 0; i < days; i++) {
+    const d = new Date(range.start.getTime() + i * 86400000);
+    buckets.set(keyOf(d), { leads: 0, booked: 0, visited: 0 });
+  }
+
+  viewLeads.forEach(l => {
+    const d = parseLeadDateString(l["lead date"]);
+    if (!d || isNaN(d.getTime())) return;
+    const b = buckets.get(keyOf(d));
+    if (!b) return;
+    b.leads++;
+    if (txt(l["lead status"]) === "Consultation Visited") b.visited++;
+  });
+
+  viewConsultations.forEach(c => {
+    const d = parseLeadDateString(c["timestamp"]);
+    if (!d || isNaN(d.getTime())) return;
+    const b = buckets.get(keyOf(d));
+    if (b) b.booked++;
+  });
+
+  const keys = Array.from(buckets.keys());
+  const labels = keys.map(k => {
+    const parts = k.split("-");
+    if (byMonth) return new Date(+parts[0], +parts[1] - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
+    return `${parts[2]}/${parts[1]}`;
+  });
+
+  setText("trendSub", byMonth ? "Grouped by month" : `${days} day${days === 1 ? "" : "s"}, grouped by day`);
+
+  const mk = (label, pick, color) => ({
+    label,
+    data: keys.map(k => buckets.get(k)[pick]),
+    borderColor: color,
+    backgroundColor: color + "22",
+    borderWidth: 2,
+    pointRadius: keys.length > 40 ? 0 : 3,
+    pointHoverRadius: 5,
+    tension: .32,
+    fill: pick === "leads"
+  });
+
+  destroyChart("trend");
+  charts.trend = new Chart(canvas.getContext("2d"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [mk("Leads", "leads", "#118DFF"), mk("Booked", "booked", "#E66C37"), mk("Visited", "visited", "#0F7B55")]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        datalabels: { display: false },
+        legend: { position: "top", align: "end", labels: { usePointStyle: true, boxWidth: 7, font: { size: 11 }, color: "#4a6382" } },
+        tooltip: { backgroundColor: "#10243e", padding: 10, cornerRadius: 7, titleFont: { size: 12 }, bodyFont: { size: 12 } }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, color: "#8ba0ba", maxRotation: 0, autoSkipPadding: 14 } },
+        y: { beginAtZero: true, grid: { color: "#edf1f7" }, border: { display: false },
+             ticks: { font: { size: 10 }, color: "#8ba0ba", precision: 0 } }
+      }
+    }
+  });
+}
+
+function renderSourcesChart() {
+  const canvas = document.getElementById("pieChart");
+  if (!canvas) return;
+
+  const counts = {};
+  viewLeads.forEach(l => {
+    const key = (typeof canonicalPlatform === "function") ? canonicalPlatform(l.platform) : (txt(l.platform) || "Unmapped");
+    counts[key] = (counts[key] || 0) + 1;
+  });
+
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((s, e) => s + e[1], 0);
+
+  let paid = 0, organic = 0, untagged = 0;
+  viewLeads.forEach(l => {
+    const st = txt(l["source type"]);
+    if (st === "Paid") paid++; else if (st === "Organic") organic++; else untagged++;
+  });
+  setText("sourcesSub", total
+    ? `Paid ${paid} · Organic ${organic} · Untagged ${untagged}`
+    : "No leads in this selection");
+
+  destroyChart("sources");
+  charts.sources = new Chart(canvas.getContext("2d"), {
+    type: "doughnut",
+    data: {
+      labels: entries.map(e => e[0]),
+      datasets: [{
+        data: entries.map(e => e[1]),
+        backgroundColor: entries.map((_, i) => PALETTE[i % PALETTE.length]),
+        borderColor: "#fff",
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "58%",
+      plugins: {
+        legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 7, padding: 10, font: { size: 11 }, color: "#4a6382" } },
+        tooltip: {
+          backgroundColor: "#10243e", padding: 10, cornerRadius: 7,
+          callbacks: { label: c => ` ${c.label}: ${c.raw} (${fmtPct(pct(c.raw, total), 1)})` }
+        },
+        datalabels: {
+          display: c => pct(c.dataset.data[c.dataIndex], total) >= 8,
+          color: "#fff",
+          font: { weight: "bold", size: 11 },
+          formatter: v => v
+        }
+      }
+    },
+    plugins: [ChartDataLabels]
+  });
+}
+
+function renderStatusChart() {
+  const canvas = document.getElementById("statusChart");
+  if (!canvas) return;
+
+  const counts = {};
+  viewLeads.forEach(l => {
+    const s = txt(l["lead status"]) || "(blank)";
+    counts[s] = (counts[s] || 0) + 1;
+  });
+
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const total = viewLeads.length;
+  setText("statusSub", total ? `${entries.length} status${entries.length === 1 ? "" : "es"} in view` : "No leads in this selection");
+
+  const colorFor = name => {
+    const tone = STATUS_TONE[name.toLowerCase()];
+    if (tone === "tag-good") return "#0F7B55";
+    if (tone === "tag-bad")  return "#C4314B";
+    if (tone === "tag-warn") return "#E66C37";
+    if (tone === "tag-info") return "#118DFF";
+    return "#8BA0BA";
+  };
+
+  destroyChart("status");
+  charts.status = new Chart(canvas.getContext("2d"), {
+    type: "bar",
+    data: {
+      labels: entries.map(e => e[0]),
+      datasets: [{
+        data: entries.map(e => e[1]),
+        backgroundColor: entries.map(e => colorFor(e[0])),
+        borderRadius: 4,
+        barThickness: 14
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        datalabels: { display: false },
+        tooltip: {
+          backgroundColor: "#10243e", padding: 10, cornerRadius: 7,
+          callbacks: { label: c => ` ${c.raw} leads (${fmtPct(pct(c.raw, total), 1)})` }
+        }
+      },
+      scales: {
+        x: { beginAtZero: true, grid: { color: "#edf1f7" }, border: { display: false },
+             ticks: { font: { size: 10 }, color: "#8ba0ba", precision: 0 } },
+        y: { grid: { display: false }, border: { display: false }, ticks: { font: { size: 11 }, color: "#4a6382" } }
+      }
+    }
+  });
+}
+
+/* ==========================================================================
+   Booking / visit reconciliation
+   Column O "Consultation Booked Date" is written when the appointment is taken.
+   Column P "Consultation Visited Date" is written when the client turns up.
+   So an appointment that is past its day with P still empty is a no-show.
+
+   This section deliberately does NOT reuse viewLeads: viewLeads is selected by
+   Lead Date, which would drop a lead created in October whose appointment is in
+   November. Rows here are selected by O or P landing inside the range instead.
+   ========================================================================== */
+let reconMode = "date", reconBuckets = [], reconDrillKey = null, currentRange = null;
+
+function startOfDay(d) { const x = new Date(d.getTime()); x.setHours(0, 0, 0, 0); return x; }
+
+/* Everything except the date test: owner plus the attribute filters. */
+function reconAttrMatch(lead, f) {
+  if (f.person && lead["assigned to"] !== f.person) return false;
+  if (f.city && categorizeCity(lead.city) !== f.city) return false;
+  if (!matchesPlatform(lead.platform, f.platform)) return false;
+  if (f.status && txt(lead["lead status"]) !== f.status) return false;
+  if (f.qual && txt(lead["lead qualification"]) !== f.qual) return false;
+  if (f.sourceType) {
+    const st = txt(lead["source type"]);
+    if (f.sourceType === "__blank" ? st !== "" : st !== f.sourceType) return false;
+  }
+  return true;
+}
+
+function bucketKey(d) {
+  return reconMode === "month"
+    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
+    : formatDateToYMD(d);
+}
+
+function bucketLabel(key) {
+  const p = key.split("-");
+  if (reconMode === "month") {
+    return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  }
+  const d = new Date(+p[0], +p[1] - 1, +p[2]);
+  return `${p[2]}/${p[1]}/${p[0]} · ${d.toLocaleDateString("en-GB", { weekday: "short" })}`;
+}
+
+function buildReconBuckets(range) {
+  const f = readFilters();
+  const today = startOfDay(new Date());
+  const map = new Map();
+  const get = key => {
+    if (!map.has(key)) map.set(key, { key, booked: 0, attended: 0, noshow: 0, upcoming: 0, visits: 0 });
+    return map.get(key);
+  };
+
+  allLeads.forEach(lead => {
+    if (!reconAttrMatch(lead, f)) return;
+
+    const bookedRaw = txt(lead["consultation booked date"]);
+    const visitRaw  = txt(lead["consultation visited date"]);
+    const bd = bookedRaw ? parseLeadDateString(bookedRaw) : null;
+    const vd = visitRaw  ? parseLeadDateString(visitRaw)  : null;
+    const bOk = bd && !isNaN(bd.getTime());
+    const vOk = vd && !isNaN(vd.getTime());
+
+    /* Appointment basis: one appointment lands in exactly one of the three
+       outcome columns, so Booked always equals their sum. */
+    if (bOk && bd >= range.start && bd <= range.end) {
+      const b = get(bucketKey(bd));
+      b.booked++;
+      if (vOk) b.attended++;
+      else if (startOfDay(bd) < today) b.noshow++;
+      else b.upcoming++;
+    }
+
+    /* Visit basis, counted independently of when the appointment was for. */
+    if (vOk && vd >= range.start && vd <= range.end) get(bucketKey(vd)).visits++;
+  });
+
+  return Array.from(map.values()).sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+}
+
+function reconTotals(rows) {
+  return rows.reduce((t, r) => ({
+    booked: t.booked + r.booked, attended: t.attended + r.attended,
+    noshow: t.noshow + r.noshow, upcoming: t.upcoming + r.upcoming, visits: t.visits + r.visits
+  }), { booked: 0, attended: 0, noshow: 0, upcoming: 0, visits: 0 });
+}
+
+/* Show rate is measured against appointments that have actually resolved.
+   Counting upcoming appointments as misses would understate it every time. */
+function showRate(r) {
+  const settled = r.attended + r.noshow;
+  return settled ? pct(r.attended, settled) : null;
+}
+
+function renderRecon(range) {
+  reconBuckets = buildReconBuckets(range);
+  const body = document.getElementById("reconBody");
+  if (!body) return;
+
+  setText("reconDateHead", reconMode === "month" ? "Month" : "Date");
+
+  if (!reconBuckets.length) {
+    body.innerHTML = `<tr class="total"><td colspan="7" class="empty-row">No appointment or visit dates fall inside this range.</td></tr>`;
+    return;
+  }
+
+  const cell = (v, cls) => `<td class="${v ? (cls || "") : "zero"}">${fmtInt(v)}</td>`;
+
+  const rows = reconBuckets.map(r => {
+    const sr = showRate(r);
+    return `
+      <tr data-recon="${r.key}">
+        <td>${escapeHtml(bucketLabel(r.key))}</td>
+        ${cell(r.booked)}
+        ${cell(r.attended, "v-attend")}
+        ${cell(r.noshow, "v-noshow")}
+        ${cell(r.upcoming, "v-up")}
+        <td class="${sr === null ? "zero" : ""}">${sr === null ? "–" : fmtPct(sr)}</td>
+        ${cell(r.visits)}
+      </tr>`;
+  }).join("");
+
+  const t = reconTotals(reconBuckets);
+  const tr = showRate(t);
+  body.innerHTML = rows + `
+    <tr class="total">
+      <td>Total</td>
+      <td>${fmtInt(t.booked)}</td>
+      <td>${fmtInt(t.attended)}</td>
+      <td>${fmtInt(t.noshow)}</td>
+      <td>${fmtInt(t.upcoming)}</td>
+      <td>${tr === null ? "–" : fmtPct(tr)}</td>
+      <td>${fmtInt(t.visits)}</td>
+    </tr>`;
+
+  body.querySelectorAll("tr[data-recon]").forEach(tr2 => {
+    tr2.addEventListener("click", () => {
+      reconDrillKey = tr2.dataset.recon;
+      activeDrill = null;
+      setDrill("recon");
+    });
+  });
+}
+
+function reconCsv() {
+  const head = ["Period", "Booked", "Attended", "No-show", "Upcoming", "Show rate %", "Visits on day"];
+  const esc = v => `"${String(v).replace(/"/g, '""')}"`;
+  const lines = [head.map(esc).join(",")];
+
+  reconBuckets.forEach(r => {
+    const sr = showRate(r);
+    lines.push([bucketLabel(r.key), r.booked, r.attended, r.noshow, r.upcoming,
+                sr === null ? "" : sr.toFixed(1), r.visits].map(esc).join(","));
+  });
+
+  const t = reconTotals(reconBuckets), tr = showRate(t);
+  lines.push(["Total", t.booked, t.attended, t.noshow, t.upcoming,
+              tr === null ? "" : tr.toFixed(1), t.visits].map(esc).join(","));
+
+  return lines.join("\r\n");
+}
+
+/* Apps Script serves this page inside a sandboxed iframe, which can block a
+   programmatic download. Fall back to the clipboard rather than failing mute. */
+function exportRecon() {
+  const csv = reconCsv();
+  const name = `booking-visit-reconciliation-${formatDateToYMD(new Date())}.csv`;
+  try {
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    console.error("CSV download blocked, falling back to clipboard", err);
+    try {
+      navigator.clipboard.writeText(csv);
+      alert("The download was blocked by the page sandbox, so the table has been copied to your clipboard. Paste it into a blank sheet.");
+    } catch (err2) {
+      console.error("Clipboard fallback failed too", err2);
+      alert("Could not export automatically. The table is printed in the browser console.");
+      console.log(csv);
+    }
+  }
+}
+
+/* ----------------------------------------------------------- KPI drill-down */
+/* Clicking a KPI narrows the Lead Explorer to the rows behind that number.
+   Where a KPI is not counted from the lead rows themselves, the drill says so
+   rather than quietly showing a list that does not add up to the tile. */
+const DRILLS = {
+  leads: {
+    label: "All leads in this selection",
+    rows: () => viewLeads
+  },
+  qualified: {
+    label: "Qualified leads (Q)",
+    rows: () => viewLeads.filter(l => txt(l["lead qualification"]).toUpperCase() === "Q")
+  },
+  connected: {
+    label: "Connected leads",
+    rows: () => viewLeads.filter(l => UNREACHED.indexOf(txt(l["lead status"])) === -1)
+  },
+  booked: {
+    label: "Leads carrying a consultation booked date",
+    rows: () => viewLeads.filter(l => txt(l["consultation booked date"]) !== ""),
+    caveat: "The Consultation Booked tile is counted from the consultation log, not from the lead rows, so this list can differ from it."
+  },
+  visited: {
+    label: "Leads with status Consultation Visited",
+    rows: () => viewLeads.filter(l => txt(l["lead status"]) === "Consultation Visited")
+  },
+  orders: {
+    label: "Leads with an order booked",
+    rows: () => viewLeads.filter(l => txt(l["order booked status"]) === "Booked")
+  },
+  pending: {
+    label: "Overdue follow-ups assigned to you",
+    rows: () => pendingFollowupLeads(),
+    caveat: "This worklist ignores the date filter on purpose, so it can include leads from outside the selected period."
+  },
+  lostdead: {
+    label: "Lost and Dead leads",
+    rows: () => viewLeads.filter(l => ["Lost", "Dead"].indexOf(txt(l["lead status"])) !== -1)
+  },
+  recon: {
+    get label() {
+      return reconDrillKey
+        ? `Appointments booked for ${bucketLabel(reconDrillKey)}`
+        : "Appointments";
+    },
+    rows: () => {
+      if (!reconDrillKey) return [];
+      const f = readFilters();
+      return allLeads.filter(lead => {
+        if (!reconAttrMatch(lead, f)) return false;
+        const raw = txt(lead["consultation booked date"]);
+        if (!raw) return false;
+        const d = parseLeadDateString(raw);
+        return d && !isNaN(d.getTime()) && bucketKey(d) === reconDrillKey;
+      });
+    },
+    caveat: "Selected by Consultation Booked Date, so these leads can sit outside the date range filter above."
+  }
+};
+
+function setDrill(key) {
+  activeDrill = (activeDrill === key) ? null : key;
+  document.querySelectorAll(".kpi[data-drill]").forEach(el => {
+    el.classList.toggle("active", el.dataset.drill === activeDrill);
+    el.setAttribute("aria-pressed", el.dataset.drill === activeDrill ? "true" : "false");
+  });
+  tablePage = 0;
+  rebuildTable();
+  if (activeDrill) document.getElementById("secTable")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderDrillNote() {
+  const note = document.getElementById("drillNote");
+  if (!note) return;
+
+  const d = activeDrill ? DRILLS[activeDrill] : null;
+  if (!d) {
+    note.className = "drill-note";
+    note.innerHTML = "";
+    return;
+  }
+
+  note.className = "drill-note on";
+  note.innerHTML = `<span>Showing: <b>${escapeHtml(d.label)}</b></span>` +
+    (d.caveat ? `<span class="caveat">${escapeHtml(d.caveat)}</span>` : "") +
+    `<button class="btn-clear-drill" id="clearDrill">Clear</button>`;
+
+  document.getElementById("clearDrill").addEventListener("click", () => setDrill(activeDrill));
+}
+
+/* ------------------------------------------------------------- lead explorer */
+function buildHeadRow() {
+  const head = document.getElementById("leadHead");
+  if (!head) return;
+  head.innerHTML = TABLE_COLUMNS.map(c =>
+    `<th data-key="${c.key}" class="${c.key === sortKey ? "sorted" : ""}">${escapeHtml(c.label)}<span class="ar">${
+      c.key === sortKey ? (sortDir === 1 ? "▲" : "▼") : "▾"}</span></th>`).join("");
+
+  head.querySelectorAll("th").forEach(th => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.key;
+      if (key === sortKey) sortDir = -sortDir; else { sortKey = key; sortDir = 1; }
+      tablePage = 0;
+      rebuildTable();
+    });
+  });
+}
+
+function matchesSearch(lead) {
+  if (!searchQuery) return true;
+  for (let i = 0; i < TABLE_COLUMNS.length; i++) {
+    if (low(lead[TABLE_COLUMNS[i].key]).indexOf(searchQuery) !== -1) return true;
+  }
+  return low(lead["email"]).indexOf(searchQuery) !== -1;
+}
+
+function sortRows(rows) {
+  const col = TABLE_COLUMNS.find(c => c.key === sortKey) || TABLE_COLUMNS[0];
+  return rows.slice().sort((a, b) => {
+    if (col.type === "date") {
+      const da = parseLeadDateString(a[col.key]), db = parseLeadDateString(b[col.key]);
+      const va = da && !isNaN(da.getTime()) ? da.getTime() : -Infinity;
+      const vb = db && !isNaN(db.getTime()) ? db.getTime() : -Infinity;
+      return (va - vb) * sortDir;
+    }
+    return low(a[col.key]).localeCompare(low(b[col.key])) * sortDir;
+  });
+}
+
+function rebuildTable() {
+  const base = (activeDrill && DRILLS[activeDrill]) ? DRILLS[activeDrill].rows() : viewLeads;
+  tableRows = sortRows(base.filter(matchesSearch));
+  buildHeadRow();
+  renderDrillNote();
+  renderTablePage();
+}
+
+function renderTablePage() {
+  const body = document.getElementById("leadBody");
+  if (!body) return;
+
+  const totalPages = Math.max(1, Math.ceil(tableRows.length / PAGE_SIZE));
+  if (tablePage > totalPages - 1) tablePage = totalPages - 1;
+  if (tablePage < 0) tablePage = 0;
+
+  const from = tablePage * PAGE_SIZE;
+  const slice = tableRows.slice(from, from + PAGE_SIZE);
+
+  if (!slice.length) {
+    body.innerHTML = `<tr><td class="empty-row" colspan="${TABLE_COLUMNS.length}">${
+      searchQuery ? "No lead matches this search."
+      : activeDrill ? "No leads behind this KPI for the current filters."
+      : "No leads for the selected filters."}</td></tr>`;
+  } else {
+    body.innerHTML = slice.map(lead => "<tr>" + TABLE_COLUMNS.map(c => {
+      const raw = txt(lead[c.key]);
+      if (c.type === "tag") {
+        if (!raw) return `<td>–</td>`;
+        const tone = c.key === "order booked status" ? "tag-good" : (STATUS_TONE[raw.toLowerCase()] || "tag-mute");
+        return `<td><span class="tag ${tone}">${escapeHtml(raw)}</span></td>`;
+      }
+      if (c.type === "qual") {
+        if (!raw) return `<td>–</td>`;
+        const up = raw.toUpperCase();
+        return `<td><span class="tag ${up === "Q" ? "tag-good" : "tag-mute"}">${escapeHtml(up)}</span></td>`;
+      }
+      return `<td class="${c.strong ? "strong" : ""}">${escapeHtml(fmtCell(lead[c.key], c.type))}</td>`;
+    }).join("") + "</tr>").join("");
+  }
+
+  const shown = slice.length ? `${fmtInt(from + 1)}–${fmtInt(from + slice.length)}` : "0";
+  setText("pagerInfo", `Showing ${shown} of ${fmtInt(tableRows.length)} leads${
+    searchQuery ? ` matching "${searchQuery}"` : ""} · page ${tablePage + 1} of ${totalPages}`);
+  setText("tableCount", `${fmtInt(tableRows.length)} lead${tableRows.length === 1 ? "" : "s"}`);
+
+  const prev = document.getElementById("pagePrev"), next = document.getElementById("pageNext");
+  if (prev) prev.disabled = tablePage === 0;
+  if (next) next.disabled = tablePage >= totalPages - 1;
+}
+
+/* ------------------------------------------------------------- chips / header */
+function renderRangeCaption(range) {
+  const f = d => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  setText("rangeCaption", `${f(range.start)} – ${f(range.end)}`);
+}
+
+function renderFilterChips(range, f) {
+  const wrap = document.getElementById("filterMeta");
+  if (!wrap) return;
+
+  const chips = [`<span class="chip"><b>${escapeHtml(document.getElementById("period").value)}</b></span>`];
+  if (isAdmin)      chips.push(`<span class="chip">CRM: <b>${escapeHtml(f.person || "All CRMs")}</b></span>`);
+  if (f.city)       chips.push(`<span class="chip">City: <b>${escapeHtml(f.city)}</b></span>`);
+  if (f.platform)   chips.push(`<span class="chip">Platform: <b>${escapeHtml(f.platform)}</b></span>`);
+  if (f.status)     chips.push(`<span class="chip">Status: <b>${escapeHtml(f.status)}</b></span>`);
+  if (f.qual)       chips.push(`<span class="chip">Qualification: <b>${escapeHtml(f.qual)}</b></span>`);
+  if (f.sourceType) chips.push(`<span class="chip">Source: <b>${escapeHtml(f.sourceType === "__blank" ? "Untagged" : f.sourceType)}</b></span>`);
+
+  chips.push(`<span class="chip chip-muted">${fmtInt(viewLeads.length)} leads · ${fmtInt(viewConsultations.length)} consultations booked</span>`);
+  wrap.innerHTML = chips.join("");
+}
+
+function updateHeaderProfile(person) {
+  const imgUrls = {
+    rahul:  'https://lh3.googleusercontent.com/d/18isY2bArhNWZOQIaogJtSCgpMr_k-wQN=s200',
+    sharin: 'https://lh3.googleusercontent.com/d/1VoEMZcmbGGdoeeXRm0Yt7uQy1zMq5iZa=s200',
+    all:    'https://lh3.googleusercontent.com/d/1AJNywxCx-Q7UIn0M7gYHpyIPUBn6cp10=s200'
+  };
+
+  const nameEl = document.getElementById("headerProfileName"),
+        roleEl = document.getElementById("headerProfileDesignation"),
+        iconEl = document.getElementById("headerProfileIcon"),
+        misEl  = document.getElementById("headerMisScoring");
+
+  if (nameEl) nameEl.textContent = person || (isAdmin ? "All CRMs" : "All");
+
+  /* The role line describes the signed-in account, not the CRM being viewed,
+     so an admin browsing someone else still sees their own access level. */
+  if (roleEl) {
+    roleEl.textContent = roleLabel(loggedUser.permission);
+    roleEl.title = `Signed in as ${txt(loggedUser.username) || "unknown"}`;
+  }
+
+  if (iconEl) {
+    const key = low(person) || "all";
+    if (imgUrls[key]) iconEl.innerHTML = `<img src="${imgUrls[key]}" alt="">`;
+    else iconEl.textContent = (txt(person).charAt(0) || "∑").toUpperCase();
+  }
+
+  if (!misEl) return;
+
+  if (!person) {
+    misEl.textContent = "–";
+    misEl.className = "metric-value-compact";
+    return;
+  }
+
+  const pdata = misDataPerson.find(p => p.name === low(person));
+  if (pdata && pdata.score !== "" && pdata.score !== null && isFinite(Number(pdata.score))) {
+    const scorePct = Number(pdata.score) * 100;
+    misEl.textContent = `${scorePct.toFixed(0)}%`;
+    misEl.className = "metric-value-compact " +
+      (scorePct >= -5 ? "positive" : scorePct >= -20 ? "neutral" : "negative");
+  } else {
+    /* No MIS row for this person at the latest week end. Show a dash rather
+       than the literal "NaN" the previous build printed. */
+    misEl.textContent = "–";
+    misEl.className = "metric-value-compact";
+    misEl.title = "No MIS Data row for this user at the latest week end";
+  }
+}
+
+/* -------------------------------------------------------------------- filters */
+/* Admin only. The list is built from the data that was actually returned, so a
+   non-Admin would get a one-name list even if the control were ever shown. */
+function populateCrmFilter() {
+  const wrap = document.getElementById("crmFilterWrap"),
+        sel = document.getElementById("crmFilter");
+  if (!wrap || !sel) return;
+
+  if (!isAdmin) {
+    wrap.classList.add("hide");
+    return;
+  }
+
+  const seen = new Set();
+  allLeads.forEach(l => { const n = txt(l["assigned to"]); if (n) seen.add(n); });
+  const names = Array.from(seen).sort((a, b) => a.localeCompare(b));
+
+  sel.innerHTML = `<option value="">All CRMs</option>` +
+    names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+  wrap.classList.remove("hide");
+}
+
+function populateStatusFilter() {
+  const sel = document.getElementById("statusFilter");
+  if (!sel) return;
+  const seen = new Set();
+  allLeads.forEach(l => { const s = txt(l["lead status"]); if (s) seen.add(s); });
+  const sorted = Array.from(seen).sort();
+  sel.innerHTML = `<option value="">All Statuses</option>` +
+    sorted.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+}
+
+function initializeFilters() {
+  const period = document.getElementById("period"),
+        startInput = document.getElementById("startDate"),
+        endInput = document.getElementById("endDate");
+
+  period?.addEventListener("change", () => {
+    const show = period.value === "Custom";
+    startInput.closest(".filter-compact")?.classList.toggle("hide", !show);
+    endInput.closest(".filter-compact")?.classList.toggle("hide", !show);
+  });
+
+  document.getElementById("applyFilters")?.addEventListener("click", applyCurrentFilters);
+
+  document.getElementById("resetFilter")?.addEventListener("click", () => {
+    startInput.value = endInput.value = "";
+    period.value = "Current Week";
+    document.querySelectorAll("#startDate, #endDate").forEach(el => el.closest(".filter-compact")?.classList.add("hide"));
+    ["crmFilter", "cityFilter", "platformFilter", "statusFilter", "qualFilter", "sourceTypeFilter"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    const search = document.getElementById("globalSearch");
+    if (search) search.value = "";
+    searchQuery = "";
+    document.getElementById("searchClear")?.classList.remove("on");
+    activeDrill = null;
+    document.querySelectorAll(".kpi[data-drill]").forEach(el => {
+      el.classList.remove("active");
+      el.setAttribute("aria-pressed", "false");
+    });
+    applyCurrentFilters();
+  });
+
+  /* KPI tiles drill into the Lead Explorer. Keyboard reachable, since they are
+     role="button" rather than real buttons. */
+  document.querySelectorAll(".kpi[data-drill]").forEach(el => {
+    el.setAttribute("aria-pressed", "false");
+    el.addEventListener("click", () => setDrill(el.dataset.drill));
+    el.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+        e.preventDefault();
+        setDrill(el.dataset.drill);
+      }
+    });
+  });
+
+  /* Search filters the Lead Explorer only; the KPIs stay on the date/attribute
+     selection so a search never silently changes the reported numbers. */
+  let searchTimer = null;
+  const search = document.getElementById("globalSearch");
+  search?.addEventListener("input", () => {
+    document.getElementById("searchClear")?.classList.toggle("on", search.value.length > 0);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      searchQuery = low(search.value);
+      tablePage = 0;
+      rebuildTable();
+    }, 180);
+  });
+
+  document.getElementById("searchClear")?.addEventListener("click", () => {
+    search.value = "";
+    searchQuery = "";
+    document.getElementById("searchClear").classList.remove("on");
+    tablePage = 0;
+    rebuildTable();
+    search.focus();
+  });
+
+  document.querySelectorAll("#reconMode button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (reconMode === btn.dataset.mode) return;
+      reconMode = btn.dataset.mode;
+      document.querySelectorAll("#reconMode button").forEach(b => b.classList.toggle("on", b === btn));
+      /* The drill key is a bucket id, so it is meaningless in the other mode. */
+      if (activeDrill === "recon") { activeDrill = null; reconDrillKey = null; }
+      if (currentRange) renderRecon(currentRange);
+      rebuildTable();
+    });
+  });
+
+  document.getElementById("reconExport")?.addEventListener("click", exportRecon);
+
+  document.getElementById("pagePrev")?.addEventListener("click", () => { tablePage--; renderTablePage(); });
+  document.getElementById("pageNext")?.addEventListener("click", () => { tablePage++; renderTablePage(); });
+
+  document.querySelectorAll("[data-jump]").forEach(a => {
+    a.addEventListener("click", e => {
+      e.preventDefault();
+      document.getElementById(a.dataset.jump)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+}
+
+/* ---------------------------------------------------------------- boot / nav */
+document.addEventListener("DOMContentLoaded", () => {
+  const sidebar = document.querySelector(".sidebar"), toggleBtn = document.querySelector(".sidebar-toggle");
+  if (sidebar) sidebar.classList.add("collapsed");
+  if (toggleBtn) toggleBtn.addEventListener("click", () => sidebar.classList.toggle("collapsed"));
+
+  initializeFilters();
+  buildHeadRow();
+
+  document.querySelector(".uploadLead")?.addEventListener("click", e => {
+    e.preventDefault();
+    crmApi.navigateToPage("uploadLead");
+  });
+
+  document.querySelector(".allLeads")?.addEventListener("click", e => {
+    e.preventDefault();
+    crmApi.navigateToPage("Home");
+  });
 });
 
-/*======= Nav Links Logic =======*/
-
-        const uploadLeadFun = document.querySelector(".uploadLead");
-        uploadLeadFun.addEventListener("click",()=>{
-          crmApi.navigateToPage("uploadLead");
-        })
-
-        const allLeadsBtn = document.querySelector(".allLeads");
-        allLeadsBtn.addEventListener("click",()=>{
-          crmApi.navigateToPage("Home");
-        })
-
-</script>
-    
+window.addEventListener("error", e => {
+  console.error("Dashboard Error:", e.message);
+  hideSpinner();
+});
+    </script>
 
 
 </body>
