@@ -341,6 +341,11 @@ const fetchParams = loggedUser.username && loggedUser.permission !== "Admin"
   ? { assignedTo: loggedUser.username }
   : (loggedUser.username ? { assignedTo: loggedUser.username } : {});
 
+let lastLeadSyncAt = new Date(Date.now() - 5000).toISOString();
+let lastNewLeadCheckMs = 0;
+let isCheckingNewLeads = false;
+let needLeadRecheck = false;
+
 crmApi.invokeGas("retriveLeadData", fetchParams)
   .then(retriveLeadSuccess)
   .catch((err) => console.error("retriveLeadData failed", err));
@@ -358,6 +363,7 @@ function retriveLeadSuccess(userData) {
     span.textContent = allLeadData.filter(lead => lead["lead status"] == "New Lead" && (!loggedUser.username || lead["assigned to"] === loggedUser.username)).length;
   }
   updateStageCounts();
+  paintRingingState(); // a call that was already ringing when the page opened
   const firstLeadCard = document.querySelector('.lead-card');
   if (firstLeadCard) {
     firstLeadCard.click();
@@ -469,8 +475,11 @@ function dateMs(lead) {
     const dateForLead = getRelevantDate(lead);
     const priorityClass = getLeadPriorityClass(lead["lead label"]);
 
+    const ringingClass = isRingingLead(lead) ? " incoming-ringing" : "";
     return `
-      <div class="lead-card ${priorityClass}" data-index="${index}" data-id="${lead["lead unique id"]}">
+      <div class="lead-card ${priorityClass}${ringingClass}" data-index="${index}" data-id="${lead["lead unique id"]}">
+        <div class="ringing-tag">&#128222; Incoming call</div>
+        ${callResultTag(lead)}
         <h3>${lead["client name"]}</h3>
         <div class="lead-info">${phone}</div>
         <div class="lead-info">${location}</div>
@@ -502,6 +511,62 @@ function dateMs(lead) {
 
 }
 
+// ---- Incoming call highlight -------------------------------------------------------------------------------------
+// The IVR sets "call state": "ringing" while the agent's phone rings, then "answered" or "missed" when the call ends.
+// While it is "ringing" the card blinks and a banner shows.
+function callStateOf(lead) {
+  return String((lead && lead["call state"]) || "").trim().toLowerCase();
+}
+function isRingingLead(lead) {
+  return callStateOf(lead) === "ringing";
+}
+function callResultTag(lead) {
+  const state = callStateOf(lead);
+  const label = { answered: "Answered", missed: "Missed" }[state];
+  return label ? `<div class="call-tag call-${state}">${label}</div>` : "";
+}
+function ensureRingingBanner() {
+  let b = document.getElementById("ringingBanner");
+  if (!b) {
+    b = document.createElement("div");
+    b.id = "ringingBanner";
+    b.addEventListener("click", () => openRingingLead(b.getAttribute("data-id")));
+    document.body.appendChild(b);
+  }
+  return b;
+}
+function openRingingLead(id) {
+  if (!id) return;
+  let card = document.querySelector(`.lead-card[data-id="${id}"]`);
+  if (!card) {
+    newLeadBtn.click(); // the ringing lead is a New Lead
+    card = document.querySelector(`.lead-card[data-id="${id}"]`);
+  }
+  if (card) { card.click(); card.scrollIntoView({ block: "nearest" }); }
+}
+function myRingingLeads() {
+  return (allLeadData || []).filter(l => isRingingLead(l) && (!loggedUser.username || l["assigned to"] === loggedUser.username));
+}
+// Only while a card is blinking, ask the server whether the call has ended. Every 5s a changes-only check;
+// every 30s the New Leads list too, because a call handed to another agent does not show up in the changes.
+let ringingChecks = 0;
+setInterval(() => {
+  if (document.hidden || !myRingingLeads().length) { ringingChecks = 0; return; }
+  if (++ringingChecks % 6 === 0) refreshNewLeadsForUser();
+  else checkForNewLeadUpdates(true);
+}, 5000);
+function paintRingingState() {
+  const ringing = myRingingLeads();
+  const ids = new Set(ringing.map(l => l["lead unique id"]));
+  document.querySelectorAll(".lead-card").forEach(c => c.classList.toggle("incoming-ringing", ids.has(c.getAttribute("data-id"))));
+  const banner = ensureRingingBanner();
+  if (!ringing.length) { banner.style.display = "none"; return; }
+  const l = ringing[0];
+  banner.setAttribute("data-id", l["lead unique id"]);
+  banner.innerHTML = `&#128222; Incoming call: ${l["client name"] || "Customer"} ${l["mobile no"] || l["mobile"] || ""}` +
+    (ringing.length > 1 ? ` (+${ringing.length - 1} more)` : "") + `<button type="button">Open</button>`;
+  banner.style.display = "block";
+}
 function getLeadPriorityClass(priorityValue) {
   const normalizedPriority = (priorityValue || "").toString().trim().toLowerCase();
   const priorityMap = {
@@ -642,7 +707,121 @@ const firstLeadCard = document.querySelector('.lead-card');
 if (firstLeadCard) {
 firstLeadCard.click();
 }
+refreshNewLeadsForUser();
 })
+
+// Opening the New Leads tab re-fetches only THIS agent's New Leads (not the whole database). Leads that were handed to
+// another agent or are no longer new disappear; new ones, including a ringing call, appear and blink.
+let isRefreshingNewLeads = false;
+function refreshNewLeadsForUser() {
+  const useProxy = window.CRM_USE_API_PROXY === "true" || window.CRM_USE_API_PROXY === true;
+  const me = loggedUser.username;
+  if (!useProxy || !allLeadData || !me || isRefreshingNewLeads) return Promise.resolve();
+  isRefreshingNewLeads = true;
+  return crmApi.invokeGas("retriveLeadData", { assignedTo: me, leadStatus: "New Lead", fresh: "1" })
+    .then((res) => {
+      const fresh = typeof res === "string" ? JSON.parse(res) : res;
+      if (!Array.isArray(fresh)) return;
+      const ids = new Set(fresh.map(l => l["lead unique id"]));
+      allLeadData = allLeadData.filter(l => !(l["lead status"] == "New Lead" && l["assigned to"] === me && !ids.has(l["lead unique id"])));
+      for (const f of fresh) {
+        const idx = allLeadData.findIndex(l => l["lead unique id"] === f["lead unique id"]);
+        if (idx !== -1) allLeadData[idx] = { ...allLeadData[idx], ...f }; else allLeadData.unshift(f);
+      }
+      updateStageCounts();
+      if (newLeadBtn.classList.contains("active")) {
+        const activeId = (document.querySelector(".lead-card.active") || document.body).getAttribute("data-id");
+        const mine = allLeadData.filter(l => l["lead status"] == "New Lead" && l["assigned to"] === me);
+        const hadNoCards = !document.querySelector(".lead-card");
+        makeLeadCard(mine, newLeadBtn);
+        const countEl = newLeadBtn.querySelector(".count");
+        if (countEl) countEl.textContent = mine.length;
+        if (activeId) { const keep = document.querySelector(`.lead-card[data-id="${activeId}"]`); if (keep) keep.classList.add("active"); }
+        else if (hadNoCards) { const first = document.querySelector(".lead-card"); if (first) first.click(); }
+      }
+      paintRingingState();
+    })
+    .catch((err) => console.warn("New leads refresh failed:", err))
+    .finally(() => { isRefreshingNewLeads = false; });
+}
+
+function checkForNewLeadUpdates(force) {
+  const useProxy =
+    window.CRM_USE_API_PROXY === "true" ||
+    window.CRM_USE_API_PROXY === true;
+  if (!useProxy || !allLeadData) return; // before the first load, the full load already includes everything
+  if (isCheckingNewLeads) { if (force === true) needLeadRecheck = true; return; }
+  const nowMs = Date.now();
+  if (force !== true && nowMs - lastNewLeadCheckMs < 5000) return;
+
+  isCheckingNewLeads = true;
+  lastNewLeadCheckMs = nowMs;
+
+  crmApi.invokeGas("leadUpdates", {
+    assignedTo: loggedUser.username || "",
+    since: lastLeadSyncAt,
+  })
+    .then((res) => {
+      const payload = typeof res === "string" ? JSON.parse(res) : (res || {});
+      if (payload.serverTime) {
+        lastLeadSyncAt = payload.serverTime;
+      }
+      const updates = Array.isArray(payload.leads) ? payload.leads : [];
+      if (!updates.length) return;
+
+      let changed = false;
+      const hadNoCards = !document.querySelector(".lead-card");
+
+      for (const incoming of updates) {
+        const id = incoming && incoming["lead unique id"];
+        if (!id) continue;
+        const idx = allLeadData.findIndex((l) => l["lead unique id"] === id);
+        // The lead now belongs to another agent (for example the IVR moved a ringing call on): remove it here.
+        if (loggedUser.username && incoming["assigned to"] && incoming["assigned to"] !== loggedUser.username) {
+          if (idx !== -1) allLeadData.splice(idx, 1);
+          const gone = document.querySelector(`.lead-card[data-id="${id}"]`);
+          if (gone) gone.remove();
+          changed = true;
+          continue;
+        }
+        if (idx !== -1) {
+          allLeadData[idx] = { ...allLeadData[idx], ...incoming };
+        } else {
+          allLeadData.unshift(incoming);
+        }
+        changed = true;
+      }
+
+      if (changed) {
+        updateStageCounts();
+        if (newLeadBtn.classList.contains("active")) {
+          const activeId = (document.querySelector(".lead-card.active") || document.body).getAttribute("data-id");
+          const newLeads = allLeadData.filter(
+            (lead) =>
+              lead["lead status"] == "New Lead" &&
+              (!loggedUser.username || lead["assigned to"] === loggedUser.username)
+          );
+          makeLeadCard(newLeads, newLeadBtn);
+          const countEl = newLeadBtn.querySelector(".count");
+          if (countEl) countEl.textContent = newLeads.length;
+          if (hadNoCards) {
+            const first = document.querySelector(".lead-card");
+            if (first) first.click();
+          } else if (activeId) {
+            const keep = document.querySelector(`.lead-card[data-id="${activeId}"]`);
+            if (keep) keep.classList.add("active");
+          }
+        }
+      }
+      // Blink the cards whose call state is "ringing"; stop when it becomes answered or missed.
+      paintRingingState();
+    })
+    .catch((err) => console.warn("leadUpdates check failed:", err))
+    .finally(() => {
+      isCheckingNewLeads = false;
+      if (needLeadRecheck) { needLeadRecheck = false; checkForNewLeadUpdates(true); }
+    });
+}
 
 //Follow up btn
 const followupBtn = document.querySelector(".followup-stage");

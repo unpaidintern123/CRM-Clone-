@@ -128,6 +128,10 @@ console.log("Data added sucessfully!!");
 if (typeof updateStageCounts === "function") {
   updateStageCounts();
 }
+// The agent changed the remark: stop the incoming-call blink right away.
+if (typeof paintRingingState === "function") {
+  paintRingingState();
+}
 
 //For Consultation Visit Disable Logic
 consultationVisitedOption.disabled = true;

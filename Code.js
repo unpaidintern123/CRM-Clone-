@@ -28,17 +28,41 @@ function setApiConfig(baseUrl, token) {
   return "API config saved in Script Properties.";
 }
 
+const DELETE_LEADS_ALLOWED_EMAILS = [
+  "ai@americanhairline.com",
+  "automation1@americanhairline.com",
+];
+
+function canCurrentUserDeleteLeads_() {
+  try {
+    const email = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
+    return Boolean(email && DELETE_LEADS_ALLOWED_EMAILS.indexOf(email) !== -1);
+  } catch (e) {
+    return false;
+  }
+}
+
 /**
  * Custom menu at the top of the Google Sheet (next to Help).
  * Reload the sheet after clasp push if the menu does not appear.
  */
 function onOpen() {
   ensureLeadsDataHeaders();
-  SpreadsheetApp.getUi()
+  const menu = SpreadsheetApp.getUi()
     .createMenu("CRM Admin")
     .addItem("➕ Add New Lead", "menuAddNewLeadDialog")
     .addSeparator()
     .addItem("⚡ Sync Selected Row(s) to Firebase", "menuSyncSelectedRowsToFirebase")
+    .addSeparator();
+
+  if (canCurrentUserDeleteLeads_()) {
+    menu
+      .addItem("🗑️ Delete Selected Row(s) from Firebase", "menuDeleteSelectedRowsFromFirebase")
+      .addSeparator();
+  }
+
+  menu
+    .addItem("👥 Sync Users to Firebase", "menuSyncUsersToFirebase")
     .addSeparator()
     .addItem("Run Consultation Visited Sync", "menuRunConsultationVisitedSync")
     .addToUi();
@@ -243,6 +267,11 @@ function menuSyncSelectedRowsToFirebase() {
       actor: "sheet_selection_update_fb"
     };
 
+    const emailVal = getColVal(rowVals, "email") || (rowVals[43] ? formatVal(rowVals[43]) : "");
+    const queryVal = getColVal(rowVals, "query") || (rowVals[44] ? formatVal(rowVals[44]) : "");
+    if (emailVal) payload.email = emailVal;
+    if (queryVal) payload.query = queryVal;
+
     try {
       crmApiProxy("/gas/updateLeadDetails", "POST", JSON.stringify(payload));
       successCount++;
@@ -265,6 +294,328 @@ function menuSyncSelectedRowsToFirebase() {
   } else if (successCount === 0) {
     ui.alert("No valid leads found in the selected rows to update.");
   }
+}
+
+/**
+ * Deletes the currently selected lead row(s) from Firebase Firestore (and optionally from the sheet).
+ * Triggered via CRM Admin -> 🗑️ Delete Selected Row(s) from Firebase.
+ *
+ * Only rows that are selected AND visible are deleted. Every lead is listed before
+ * anything is removed, and sheet rows are found again by Lead ID before deletion.
+ */
+function menuDeleteSelectedRowsFromFirebase() {
+  const MAX_PER_DELETE = 25; // keeps the whole list readable in the confirm popup
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getActiveSheet();
+  const ui = SpreadsheetApp.getUi();
+
+  if (!canCurrentUserDeleteLeads_()) {
+    ui.alert("⛔ Access Denied", "You are not authorized to delete leads from Firebase.", ui.ButtonSet.OK);
+    return;
+  }
+
+  if (sheet.getName() !== "Leads Data") {
+    ui.alert("⚠️ Open the 'Leads Data' tab and select the lead rows there.");
+    return;
+  }
+
+  const rangeList = sheet.getActiveRangeList();
+  if (!rangeList) {
+    ui.alert("⚠️ Please select one or more lead rows to delete from Firebase.");
+    return;
+  }
+
+  const headerMap = getLeadsHeaderMap(sheet);
+  const idCol = headerMap["lead unique id"];
+  const nameCol = headerMap["client name"];
+  if (!idCol) {
+    ui.alert("⚠️ Could not find the 'Lead Unique ID' column. Nothing was deleted.");
+    return;
+  }
+
+  const lastRow = sheet.getLastRow();
+  const selectedRows = {};
+  let hiddenSkipped = 0;
+  rangeList.getRanges().forEach((range) => {
+    const first = Math.max(2, range.getRow());
+    const last = Math.min(lastRow, range.getRow() + range.getNumRows() - 1);
+    for (let r = first; r <= last; r++) {
+      if (selectedRows[r] !== undefined) continue;
+      const hidden = sheet.isRowHiddenByFilter(r) || sheet.isRowHiddenByUser(r);
+      selectedRows[r] = !hidden;
+      if (hidden) hiddenSkipped++;
+    }
+  });
+
+  const allIds = lastRow >= 2 ? sheet.getRange(2, idCol, lastRow - 1, 1).getValues() : [];
+  const idCounts = {};
+  allIds.forEach((row) => {
+    const id = String(row[0] || "").trim();
+    if (id) idCounts[id] = (idCounts[id] || 0) + 1;
+  });
+
+  const items = [];
+  const seen = {};
+  Object.keys(selectedRows)
+    .map(Number)
+    .filter((r) => selectedRows[r])
+    .sort((x, y) => x - y)
+    .forEach((r) => {
+      const leadUniqueId = String(allIds[r - 2][0] || "").trim();
+      if (!leadUniqueId || seen[leadUniqueId]) return;
+      seen[leadUniqueId] = true;
+      const clientName = nameCol ? String(sheet.getRange(r, nameCol).getValue() || "").trim() : "";
+      items.push({ leadUniqueId, clientName });
+    });
+
+  if (items.length === 0) {
+    ui.alert("⚠️ No valid Lead Unique IDs found in the visible selected rows.");
+    return;
+  }
+
+  if (items.length > MAX_PER_DELETE) {
+    ui.alert("⚠️ " + items.length + " leads are selected. Select " + MAX_PER_DELETE + " or fewer at a time. Nothing was deleted.");
+    return;
+  }
+
+  const duplicated = items.filter((x) => idCounts[x.leadUniqueId] > 1).map((x) => x.leadUniqueId);
+  if (duplicated.length > 0) {
+    ui.alert("⚠️ These Lead IDs appear on more than one row, so nothing was deleted:\n\n" + duplicated.join("\n"));
+    return;
+  }
+
+  const confirm = ui.alert(
+    "🗑️ Delete Leads from Firebase",
+    "Are you sure you want to PERMANENTLY delete " + items.length + " lead(s) and their logs from Firebase?\n\n" +
+      items.map((x) => "• " + x.leadUniqueId + (x.clientName ? " (" + x.clientName + ")" : "")).join("\n") +
+      (hiddenSkipped ? "\n\n" + hiddenSkipped + " hidden row(s) inside your selection will NOT be deleted." : ""),
+    ui.ButtonSet.YES_NO
+  );
+  if (confirm !== ui.Button.YES) return;
+
+  try {
+    ss.toast("🗑️ Deleting " + items.length + " lead(s) from Firebase...", "CRM Admin", 10);
+    const result = crmApiProxy(
+      "/admin/delete-leads",
+      "POST",
+      JSON.stringify({ leadUniqueIds: items.map((x) => x.leadUniqueId), actor: "sheet_menu_delete" })
+    );
+
+    const deletedIds = (result && Array.isArray(result.deletedIds)) ? result.deletedIds : [];
+    const notFound = (result && Array.isArray(result.notFoundIds)) ? result.notFoundIds : [];
+
+    let msg = "✅ Deleted " + deletedIds.length + " lead(s) from Firebase.";
+    if (notFound.length > 0) {
+      msg += "\nNot found in Firebase (their sheet rows will be kept): " + notFound.join(", ");
+    }
+    if (deletedIds.length === 0) {
+      ui.alert("🗑️ Firebase Delete Complete", msg, ui.ButtonSet.OK);
+      return;
+    }
+    msg += "\n\nDo you ALSO want to delete the row(s) of the deleted leads from this Google Sheet?";
+
+    const deleteSheetRows = ui.alert("🗑️ Firebase Delete Complete", msg, ui.ButtonSet.YES_NO);
+    if (deleteSheetRows === ui.Button.YES) {
+      // Look the rows up again by Lead ID: the sheet may have changed while the popups were open.
+      const nowLastRow = sheet.getLastRow();
+      const nowIds = nowLastRow >= 2 ? sheet.getRange(2, idCol, nowLastRow - 1, 1).getValues() : [];
+      let removed = 0;
+      // Bottom to top so row numbers don't shift
+      for (let i = nowIds.length - 1; i >= 0; i--) {
+        if (deletedIds.indexOf(String(nowIds[i][0] || "").trim()) !== -1) {
+          sheet.deleteRow(i + 2);
+          removed++;
+        }
+      }
+      ss.toast("✅ Removed " + removed + " row(s) from Google Sheet.", "CRM Admin", 5);
+    }
+  } catch (err) {
+    ui.alert("❌ Failed to delete leads from Firebase:\n\n" + err.message);
+  }
+}
+
+/**
+ * Syncs the entire "Users" sheet tab to Firebase Firestore.
+ * Updates user records (credentials, role/permission, status, next monday, lead flow, email)
+ * and syncs active assignees to config/leadAssignment for round-robin lead distribution.
+ *
+ * Can be clicked via:
+ * 1. Sheet Menu: CRM Admin -> 👥 Sync Users to Firebase
+ * 2. Clickable Drawing / Button on Users tab (Assign script: menuSyncUsersToFirebase or syncUsersToFirebase)
+ */
+function menuSyncUsersToFirebase() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ui = SpreadsheetApp.getUi();
+
+  try {
+    if (ss) ss.toast("⏳ Reading 'Users' tab and preparing Firebase sync...", "CRM Admin", 5);
+
+    let sheet = ss ? ss.getSheetByName("Users") : null;
+    if (!sheet) {
+      try {
+        sheet = SpreadsheetApp.openById("1fiqGa4nRkSkun-nffI_QVtFQG4o4ubJGXkMIcEprI1k").getSheetByName("Users");
+      } catch (err) {
+        Logger.log("Could not open spreadsheet by ID: " + err);
+      }
+    }
+
+    if (!sheet) {
+      ui.alert("⚠️ Could not find the 'Users' sheet tab in this spreadsheet.");
+      return;
+    }
+
+    const lastRow = sheet.getLastRow();
+    const lastCol = sheet.getLastColumn();
+    if (lastRow < 2) {
+      ui.alert("⚠️ The 'Users' sheet does not contain any data rows (Row 2 onwards).");
+      return;
+    }
+
+    const allData = sheet.getRange(1, 1, lastRow, Math.max(lastCol, 7)).getValues();
+    const rawHeaders = allData[0] || [];
+    const headers = rawHeaders.map(function(h) {
+      return String(h || "").trim().toLowerCase();
+    });
+
+    // Helper to find column index with keyword fallback
+    function findCol(keywords, defaultIdx) {
+      for (let k = 0; k < keywords.length; k++) {
+        const kw = keywords[k].toLowerCase();
+        for (let c = 0; c < headers.length; c++) {
+          if (headers[c].indexOf(kw) !== -1) return c;
+        }
+      }
+      return defaultIdx;
+    }
+
+    const usernameCol = findCol(["username", "user", "name"], 0);
+    const passwordCol = findCol(["password", "pass"], 1);
+    const permissionCol = findCol(["permission", "role", "designation"], 2);
+    const statusCol = findCol(["status", "state"], 3);
+    const mondayCol = findCol(["next monday", "monday"], 4);
+    const leadFlowCol = findCol(["lead flow", "leadflow", "flow"], 5);
+    const emailCol = findCol(["email id", "email", "mail"], 6);
+
+    const users = [];
+    const activeAssignees = [];
+    const mondayEligibleAssignees = [];
+    const allUsersStatus = [];
+
+    for (let i = 1; i < allData.length; i++) {
+      const row = allData[i];
+      const username = String(row[usernameCol] || "").trim();
+      if (!username) continue;
+
+      const plainPassword = String(row[passwordCol] || "").trim();
+      let permission = String(row[permissionCol] || "").trim() || "CRM Executive";
+      if (permission.indexOf("@") !== -1 || (plainPassword && permission === plainPassword)) {
+        permission = "CRM Executive";
+      }
+
+      const status = String(row[statusCol] || "").trim() || "Inactive";
+      const nextMonday = String(row[mondayCol] || "").trim();
+      const leadFlow = row[leadFlowCol] !== undefined ? String(row[leadFlowCol]).trim() : "";
+      const email = String(row[emailCol] || "").trim();
+
+      const userObj = {
+        username: username,
+        password: plainPassword,
+        permission: permission,
+        status: status,
+        nextMonday: nextMonday,
+        leadFlow: leadFlow,
+        email: email
+      };
+
+      users.push(userObj);
+      allUsersStatus.push({ username: username, status: status });
+
+      if (status.toLowerCase() === "active") {
+        if (activeAssignees.indexOf(username) === -1) {
+          activeAssignees.push(username);
+        }
+        if (nextMonday.toLowerCase() === "coming") {
+          if (mondayEligibleAssignees.indexOf(username) === -1) {
+            mondayEligibleAssignees.push(username);
+          }
+        }
+      }
+    }
+
+    if (users.length === 0) {
+      ui.alert("⚠️ No valid users found in the 'Users' sheet tab.");
+      return;
+    }
+
+    let actor = "sheet_button";
+    try {
+      const currentEmail = Session.getActiveUser().getEmail();
+      if (currentEmail) actor = currentEmail;
+    } catch (e) {
+      // ignore
+    }
+
+    const payload = {
+      activeAssignees: activeAssignees,
+      mondayEligibleAssignees: mondayEligibleAssignees,
+      allUsersStatus: allUsersStatus,
+      users: users,
+      usersSnapshot: users,
+      source: "google_sheet_users_button",
+      syncedBy: actor
+    };
+
+    if (ss) ss.toast("⚡ Syncing " + users.length + " user(s) to Firebase...", "CRM Admin", 10);
+
+    let response;
+    try {
+      response = crmApiProxy("/admin/sync-users", "POST", JSON.stringify(payload));
+    } catch (apiErr) {
+      Logger.log("/admin/sync-users error, trying /admin/sync-assignees fallback: " + apiErr);
+      response = crmApiProxy("/admin/sync-assignees", "POST", JSON.stringify(payload));
+    }
+
+    if (ss) {
+      ss.toast(
+        "✅ " + users.length + " user(s) successfully synced to Firebase!",
+        "CRM Admin",
+        6
+      );
+    }
+
+    const activeListStr = activeAssignees.length ? activeAssignees.join(", ") : "(None)";
+    const mondayListStr = mondayEligibleAssignees.length ? mondayEligibleAssignees.join(", ") : "(None)";
+
+    ui.alert(
+      "👥 Users Synced Successfully",
+      "✅ The 'Users' sheet tab has been synced to Firebase!\n\n" +
+      "• Total Users Processed: " + users.length + "\n" +
+      "• Active Assignees (" + activeAssignees.length + "): " + activeListStr + "\n" +
+      "• Monday Eligible (" + mondayEligibleAssignees.length + "): " + mondayListStr + "\n\n" +
+      "Firebase Firestore 'users' documents (status, permissions, password hashes, email, next monday, lead flow) and round-robin lead assignment pool have been updated.",
+      ui.ButtonSet.OK
+    );
+
+    Logger.log("menuSyncUsersToFirebase success: " + JSON.stringify(response));
+    return response;
+  } catch (err) {
+    const errorMsg = String(err && err.message ? err.message : err);
+    Logger.log("menuSyncUsersToFirebase error: " + errorMsg);
+    ui.alert(
+      "❌ User Sync Failed",
+      "Failed to sync users to Firebase:\n\n" + errorMsg +
+      "\n\nPlease ensure Script Properties CRM_API_BASE_URL and CRM_API_TOKEN are configured.",
+      ui.ButtonSet.OK
+    );
+    throw err;
+  }
+}
+
+/**
+ * Assignable function alias for sheets button/drawing.
+ */
+function syncUsersToFirebase() {
+  return menuSyncUsersToFirebase();
 }
 
 /**
@@ -1039,25 +1390,82 @@ function consultationLog(lead) {
 }
 
 function syncAssignmentUsersToFirestoreConfig() {
-  const sheet = SpreadsheetApp.openById("1fiqGa4nRkSkun-nffI_QVtFQG4o4ubJGXkMIcEprI1k").getSheetByName("Users");
+  let sheet = SpreadsheetApp.getActiveSpreadsheet() ? SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Users") : null;
+  if (!sheet) {
+    try {
+      sheet = SpreadsheetApp.openById("1fiqGa4nRkSkun-nffI_QVtFQG4o4ubJGXkMIcEprI1k").getSheetByName("Users");
+    } catch (err) {
+      Logger.log("syncAssignmentUsersToFirestoreConfig error opening sheet: " + err);
+    }
+  }
   if (!sheet) throw new Error("Users sheet not found.");
 
-  const userData = sheet.getDataRange().getValues();
+  const allData = sheet.getDataRange().getValues();
+  if (allData.length < 2) return { success: false, message: "No data" };
+
+  const rawHeaders = allData[0] || [];
+  const headers = rawHeaders.map(function(h) {
+    return String(h || "").trim().toLowerCase();
+  });
+
+  function findCol(keywords, defaultIdx) {
+    for (let k = 0; k < keywords.length; k++) {
+      const kw = keywords[k].toLowerCase();
+      for (let c = 0; c < headers.length; c++) {
+        if (headers[c].indexOf(kw) !== -1) return c;
+      }
+    }
+    return defaultIdx;
+  }
+
+  const usernameCol = findCol(["username", "user", "name"], 0);
+  const passwordCol = findCol(["password", "pass"], 1);
+  const permissionCol = findCol(["permission", "role", "designation"], 2);
+  const statusCol = findCol(["status", "state"], 3);
+  const mondayCol = findCol(["next monday", "monday"], 4);
+  const leadFlowCol = findCol(["lead flow", "leadflow", "flow"], 5);
+  const emailCol = findCol(["email id", "email", "mail"], 6);
+
+  const users = [];
   const activeAssignees = [];
   const mondayEligibleAssignees = [];
   const allUsersStatus = [];
 
-  for (let i = 1; i < userData.length; i++) {
-    const row = userData[i];
-    const username = String(row[0] || "").trim();
-    const status = String(row[3] || "").trim();
-    const nextMonday = String(row[4] || "").trim();
+  for (let i = 1; i < allData.length; i++) {
+    const row = allData[i];
+    const username = String(row[usernameCol] || "").trim();
+    if (!username) continue;
 
-    if (username) {
-      allUsersStatus.push({ username, status });
-      if (status === "Active") {
+    const plainPassword = String(row[passwordCol] || "").trim();
+    let permission = String(row[permissionCol] || "").trim() || "CRM Executive";
+    if (permission.indexOf("@") !== -1 || (plainPassword && permission === plainPassword)) {
+      permission = "CRM Executive";
+    }
+
+    const status = String(row[statusCol] || "").trim() || "Inactive";
+    const nextMonday = String(row[mondayCol] || "").trim();
+    const leadFlow = row[leadFlowCol] !== undefined ? String(row[leadFlowCol]).trim() : "";
+    const email = String(row[emailCol] || "").trim();
+
+    const userObj = {
+      username: username,
+      password: plainPassword,
+      permission: permission,
+      status: status,
+      nextMonday: nextMonday,
+      leadFlow: leadFlow,
+      email: email
+    };
+
+    users.push(userObj);
+    allUsersStatus.push({ username: username, status: status });
+
+    if (status.toLowerCase() === "active") {
+      if (activeAssignees.indexOf(username) === -1) {
         activeAssignees.push(username);
-        if (nextMonday === "Coming") {
+      }
+      if (nextMonday.toLowerCase() === "coming") {
+        if (mondayEligibleAssignees.indexOf(username) === -1) {
           mondayEligibleAssignees.push(username);
         }
       }
@@ -1067,10 +1475,19 @@ function syncAssignmentUsersToFirestoreConfig() {
   const payload = {
     activeAssignees: activeAssignees,
     mondayEligibleAssignees: mondayEligibleAssignees,
-    allUsersStatus: allUsersStatus
+    allUsersStatus: allUsersStatus,
+    users: users,
+    usersSnapshot: users,
+    source: "sheet_onedit_users_sync",
+    syncedBy: "sheet_trigger"
   };
 
-  return crmApiProxy("/admin/sync-assignees", "POST", JSON.stringify(payload));
+  try {
+    return crmApiProxy("/admin/sync-users", "POST", JSON.stringify(payload));
+  } catch (apiErr) {
+    Logger.log("syncAssignmentUsersToFirestoreConfig fallback: " + apiErr);
+    return crmApiProxy("/admin/sync-assignees", "POST", JSON.stringify(payload));
+  }
 }
 
 /**
