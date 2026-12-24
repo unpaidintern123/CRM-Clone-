@@ -6,7 +6,7 @@
  * - NO MENUS CREATED (Will never touch or overwrite your CRM Admin menu).
  * - Matches your sheet:
  *   Col A: username
- *   Col B: password (agent_id)
+ *   Col B: password (never read or sent to Supabase)
  *   Col C: permission (role)
  *   Col D: status
  *   Col E: next monday (attendance)
@@ -67,11 +67,10 @@ function handleSheetEdit(e) {
 
     var rowVals = sheet.getRange(row, 1, 1, headers.length).getValues()[0];
     var username = String(rowVals[colMap.username] || '').trim();
-    var rawStatus = String(rowVals[colMap.status] || 'Active').trim();
-    var rawAttendance = String(rowVals[colMap.attendance] || 'Coming').trim();
+    var rawStatus = String(rowVals[colMap.status] || '').trim();
+    var rawAttendance = String(rowVals[colMap.attendance] || '').trim();
     var rawMobile = colMap.mobile >= 0 ? String(rowVals[colMap.mobile] || '').replace(/[^0-9]/g, '') : '';
     var email = colMap.email >= 0 ? String(rowVals[colMap.email] || '').trim() : '';
-    var agentId = colMap.agent_id >= 0 ? String(rowVals[colMap.agent_id] || '').trim() : '';
     var role = colMap.role >= 0 ? String(rowVals[colMap.role] || 'CRM Executive').trim() : 'CRM Executive';
 
     if (!username) return;
@@ -81,7 +80,7 @@ function handleSheetEdit(e) {
     var mobile = rawMobile.length >= 10 ? rawMobile.slice(-10) : rawMobile;
 
     // Smart Agent Sync: matches by username first, then by mobile (if renamed), else appends new member
-    var success = syncAgentSmart_(username, mobile, status, attendance, DEFAULT_BUSINESS, email, agentId, role);
+    var success = syncAgentSmart_(username, mobile, status, attendance, DEFAULT_BUSINESS, email, role);
 
     if (success) {
       try {
@@ -110,7 +109,7 @@ function handleSheetEdit(e) {
  *    (Handles case where someone renames an existing agent in the sheet).
  * 3. Fallback: If neither username nor mobile exists in Supabase, INSERT new agent (appends new member).
  */
-function syncAgentSmart_(name, mobile, status, attendance, business, email, agentId, role) {
+function syncAgentSmart_(name, mobile, status, attendance, business, email, role) {
   if (!SUPABASE_URL || SUPABASE_URL.indexOf('YOUR_PROJECT_REF') >= 0) return false;
 
   var cleanUrl = SUPABASE_URL.replace(/\/$/, '');
@@ -125,7 +124,6 @@ function syncAgentSmart_(name, mobile, status, attendance, business, email, agen
     status: status,
     attendance: attendance,
     business: business || DEFAULT_BUSINESS,
-    agent_id: agentId || null,
     role: role || 'CRM Executive',
     google_email: email || null,
     updated_at: new Date().toISOString()
@@ -138,7 +136,7 @@ function syncAgentSmart_(name, mobile, status, attendance, business, email, agen
     // -------------------------------------------------------------------------
     // STEP 1: MATCH BY USERNAME (Primary)
     // -------------------------------------------------------------------------
-    var findByNameUrl = cleanUrl + '/rest/v1/agents?name=ilike.' + encodeURIComponent(name) + '&select=id,name,mobile';
+    var findByNameUrl = cleanUrl + '/rest/v1/agents?name=ilike.' + encodeURIComponent(escapeLike_(name)) + '&select=id,name,mobile';
     var nameCheckResp = UrlFetchApp.fetch(findByNameUrl, { method: 'GET', headers: headers, muteHttpExceptions: true });
 
     if (nameCheckResp.getResponseCode() === 200) {
@@ -256,6 +254,10 @@ function installSyncTrigger() {
 function pushAllAgentsToSupabase() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = findUsersSheet_();
+  if (!sheet) {
+    Logger.log('[pushAllAgentsToSupabase] Users sheet not found - nothing synced.');
+    return;
+  }
   var data = sheet.getDataRange().getValues();
 
   if (data.length < 2) {
@@ -277,12 +279,11 @@ function pushAllAgentsToSupabase() {
     var status = normalizeStatus_(data[r][colMap.status]);
     var attendance = normalizeAttendance_(data[r][colMap.attendance]);
     var email = colMap.email >= 0 ? String(data[r][colMap.email] || '').trim() : '';
-    var agentId = colMap.agent_id >= 0 ? String(data[r][colMap.agent_id] || '').trim() : '';
     var role = colMap.role >= 0 ? String(data[r][colMap.role] || 'CRM Executive').trim() : 'CRM Executive';
     var mobile = rawMobile.length >= 10 ? rawMobile.slice(-10) : rawMobile;
 
     if (mobile) {
-      var ok = syncAgentSmart_(username, mobile, status, attendance, DEFAULT_BUSINESS, email, agentId, role);
+      var ok = syncAgentSmart_(username, mobile, status, attendance, DEFAULT_BUSINESS, email, role);
       if (ok) syncedCount++;
     } else {
       skipped.push(username);
@@ -359,12 +360,11 @@ function findUsersSheet_() {
 }
 
 function getColumnMap_(headers) {
-  var map = { username: 0, status: 3, attendance: 4, mobile: 7, email: 6, role: 2, agent_id: 1 };
+  var map = { username: 0, status: 3, attendance: 4, mobile: 7, email: 6, role: 2 };
 
   for (var i = 0; i < headers.length; i++) {
     var h = headers[i];
     if (h === 'username' || h === 'name' || h === 'user' || h === 'agent') map.username = i;
-    else if (h === 'password' || h === 'agent_id' || h === 'id') map.agent_id = i;
     else if (h === 'status') map.status = i;
     else if (h.indexOf('monday') >= 0 || h.indexOf('coming') >= 0 || h.indexOf('attendance') >= 0) map.attendance = i;
     else if (h === 'number' || h === 'mobile' || h === 'phone' || h.indexOf('contact') >= 0) map.mobile = i;
@@ -374,6 +374,12 @@ function getColumnMap_(headers) {
   return map;
 }
 
+// "_" and "%" are wildcards in ilike: a username like "pooja_s" would otherwise also match "poojaXs"
+// and overwrite the wrong agent.
+function escapeLike_(text) {
+  return String(text || '').replace(/[\\%_]/g, function (c) { return '\\' + c; });
+}
+
 function normalizeStatus_(status) {
   var s = String(status || '').trim().toLowerCase();
   return (s === 'active' || s === 'true' || s === 'yes' || s === '1') ? 'Active' : 'Inactive';
@@ -381,5 +387,7 @@ function normalizeStatus_(status) {
 
 function normalizeAttendance_(attendance) {
   var a = String(attendance || '').trim().toLowerCase();
+  // Blank means "not confirmed": same rule as the CRM, which only counts an agent as coming when the cell says so.
+  if (a === '') return 'Not Coming';
   return (a.indexOf('not') >= 0 || a.indexOf('absent') >= 0 || a === 'no' || a === 'false') ? 'Not Coming' : 'Coming';
 }
