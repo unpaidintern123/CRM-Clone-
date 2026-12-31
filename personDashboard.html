@@ -1472,6 +1472,14 @@ const STATUS_TONE = {
   "not visited lost": "tag-bad"
 };
 
+/* The only Leads Data columns this page reads. The server sends just these, which keeps the download small.
+   A column used anywhere below MUST be listed here, or it arrives empty. */
+const LEAD_COLUMNS = [
+  "lead date", "lead unique id", "client name", "mobile no", "email", "city", "platform", "source type",
+  "lead status", "lead qualification", "assigned to", "follow up date", "consultation booked date",
+  "consultation visited date", "consultation type", "order booked status", "order date", "sales amount"
+];
+
 const TABLE_COLUMNS = [
   { key: "lead date",                 label: "Lead Date", type: "date", strong: false },
   { key: "lead unique id",            label: "Lead ID",   type: "text", strong: true  },
@@ -1591,7 +1599,7 @@ function hideSpinner() {
 
 /* --------------------------------------------------------------------- state */
 let allLeads = [], allConsultations = [], misDataPerson = [];
-let viewLeads = [], viewConsultations = [];
+let viewLeads = [], viewConsultations = [], viewEventLeads = [];
 let tableRows = [], tablePage = 0, searchQuery = "", activeDrill = null;
 let sortKey = "lead date", sortDir = -1;
 const charts = {};
@@ -1606,9 +1614,17 @@ if (!loggedUser.username) {
   const fetchParams = (!isAdmin && loggedUser.username)
     ? { assignedTo: loggedUser.username }
     : {};
-  crmApi.invokeGas("retriveLeadData2", fetchParams).then(onLeadsFetched).catch((err) => {
-    console.error("retriveLeadData2 failed", err);
-    hideSpinner();
+  // This dashboard reports the Leads Data sheet directly.
+  google.script.run
+    .withSuccessHandler(onLeadsFetched)
+    .withFailureHandler((err) => {
+      console.error("retriveLeadData2 failed", err);
+      hideSpinner();
+    })
+    .retriveLeadData2(Object.assign({ columns: LEAD_COLUMNS }, fetchParams));
+  // MIS scores are fetched alongside the leads, not after them.
+  crmApi.invokeGas("getLatestWeekEndData").then(onMisFetched).catch((err) => {
+    console.error("getLatestWeekEndData failed", err);
   });
 }
 
@@ -1648,10 +1664,8 @@ function normaliseRows(rows, label) {
 
 function onLeadsFetched(data) {
   allLeads = normaliseRows(JSON.parse(data), "Leads Data");
-  crmApi.invokeGas("retriveConsData").then(onConsultationsFetched).catch((err) => {
-    console.error("retriveConsData failed", err);
-    hideSpinner();
-  });
+  // Consultation metrics now use the lead date columns, not booking logs.
+  onConsultationsFetched("[]");
 }
 
 function onConsultationsFetched(data) {
@@ -1659,10 +1673,6 @@ function onConsultationsFetched(data) {
   populateCrmFilter();
   populateStatusFilter();
   applyCurrentFilters();
-  crmApi.invokeGas("getLatestWeekEndData").then(onMisFetched).catch((err) => {
-    console.error("getLatestWeekEndData failed", err);
-    hideSpinner();
-  });
   hideSpinner();
 }
 
@@ -1675,8 +1685,6 @@ function onMisFetched(data) {
     updateHeaderProfile(selectedPerson());
   } catch (err) {
     console.error("onMisFetched error", err);
-  } finally {
-    hideSpinner();
   }
 }
 
@@ -1785,7 +1793,6 @@ function filterByCriteria(start, end, person, f) {
   };
 
   const leadMatch = lead => {
-    if (!inRange(lead, "lead date")) return false;
     if (!sharedMatch(lead)) return false;
     if (f.status && txt(lead["lead status"]) !== f.status) return false;
     if (f.qual && txt(lead["lead qualification"]) !== f.qual) return false;
@@ -1799,7 +1806,8 @@ function filterByCriteria(start, end, person, f) {
   const consMatch = row => inRange(row, "timestamp") && sharedMatch(row);
 
   return {
-    leads: allLeads.filter(leadMatch),
+    leads: allLeads.filter(lead => leadMatch(lead) && inRange(lead, "lead date")),
+    eventLeads: allLeads.filter(leadMatch),
     consultations: allConsultations.filter(consMatch)
   };
 }
@@ -1833,6 +1841,7 @@ function applyCurrentFilters() {
   const res = filterByCriteria(range.start, range.end, f.person, f);
 
   viewLeads = res.leads;
+  viewEventLeads = res.eventLeads;
   viewConsultations = res.consultations;
 
   renderRangeCaption(range);
@@ -1853,18 +1862,33 @@ function applyCurrentFilters() {
 }
 
 /* -------------------------------------------------------------------- metrics */
+/* Booked and Visited are counted from the lead rows: a lead counts when its
+   Consultation Booked Date (column O) / Consultation Visited Date (column P)
+   falls inside the selected range. */
+function dateInCurrentRange(lead, field) {
+  if (!currentRange) return false;
+  const d = parseLeadDateString(txt(lead[field]));
+  return !!d && !isNaN(d.getTime()) && d >= currentRange.start && d <= currentRange.end;
+}
+function isBookedInRange(lead)  { return dateInCurrentRange(lead, "consultation booked date"); }
+function isVisitedInRange(lead) { return dateInCurrentRange(lead, "consultation visited date"); }
+
+function isOrderedInRange(lead) {
+  return txt(lead["order booked status"]) === "Booked" && dateInCurrentRange(lead, "order date");
+}
+
 function computeMetrics() {
   const leads = viewLeads;
   const total     = leads.length;
-  const visited   = leads.filter(l => txt(l["lead status"]) === "Consultation Visited").length;
+  const visited   = viewEventLeads.filter(isVisitedInRange).length;
   const contacted = leads.filter(l => UNREACHED.indexOf(txt(l["lead status"])) === -1).length;
   const followup  = leads.filter(l => FOLLOWUP_STATUSES.indexOf(txt(l["lead status"])) !== -1).length;
   const lost      = leads.filter(l => txt(l["lead status"]) === "Lost").length;
   const dead      = leads.filter(l => txt(l["lead status"]) === "Dead").length;
   const qualified = leads.filter(l => txt(l["lead qualification"]).toUpperCase() === "Q").length;
-  const ordered   = leads.filter(l => txt(l["order booked status"]) === "Booked");
+  const ordered   = viewEventLeads.filter(isOrderedInRange);
   const revenue   = ordered.reduce((sum, l) => sum + num(l["sales amount"]), 0);
-  const booked    = viewConsultations.length;
+  const booked    = viewEventLeads.filter(isBookedInRange).length;
 
   return {
     total, visited, contacted, followup, lost, dead, qualified, booked,
@@ -1995,10 +2019,12 @@ function renderCities() {
   viewLeads.forEach(l => {
     const c = categorizeCity(l.city);
     stats[c].total++;
-    if (txt(l["lead status"]) === "Consultation Visited") stats[c].visited++;
   });
-
-  viewConsultations.forEach(cn => { stats[consultationCity(cn["consultation type"])].booked++; });
+  viewEventLeads.forEach(l => {
+    const c = categorizeCity(l.city);
+    if (isVisitedInRange(l)) stats[c].visited++;
+    if (isBookedInRange(l)) stats[consultationCity(l["consultation type"])].booked++;
+  });
 
   const maxTotal = Math.max(...CITY_ORDER.map(c => stats[c].total), 1);
   const wrap = document.getElementById("cityWrap");
@@ -2083,14 +2109,17 @@ function renderTrendChart(range) {
     const b = buckets.get(keyOf(d));
     if (!b) return;
     b.leads++;
-    if (txt(l["lead status"]) === "Consultation Visited") b.visited++;
   });
 
-  viewConsultations.forEach(c => {
-    const d = parseLeadDateString(c["timestamp"]);
+  const bump = (lead, field, pick) => {
+    const d = parseLeadDateString(txt(lead[field]));
     if (!d || isNaN(d.getTime())) return;
     const b = buckets.get(keyOf(d));
-    if (b) b.booked++;
+    if (b) b[pick]++;
+  };
+  viewEventLeads.forEach(l => {
+    if (isBookedInRange(l))  bump(l, "consultation booked date", "booked");
+    if (isVisitedInRange(l)) bump(l, "consultation visited date", "visited");
   });
 
   const keys = Array.from(buckets.keys());
@@ -2458,17 +2487,16 @@ const DRILLS = {
     rows: () => viewLeads.filter(l => UNREACHED.indexOf(txt(l["lead status"])) === -1)
   },
   booked: {
-    label: "Leads carrying a consultation booked date",
-    rows: () => viewLeads.filter(l => txt(l["consultation booked date"]) !== ""),
-    caveat: "The Consultation Booked tile is counted from the consultation log, not from the lead rows, so this list can differ from it."
+    label: "Leads with a Consultation Booked Date in the selected range",
+    rows: () => viewEventLeads.filter(isBookedInRange)
   },
   visited: {
-    label: "Leads with status Consultation Visited",
-    rows: () => viewLeads.filter(l => txt(l["lead status"]) === "Consultation Visited")
+    label: "Leads with a Consultation Visited Date in the selected range",
+    rows: () => viewEventLeads.filter(isVisitedInRange)
   },
   orders: {
-    label: "Leads with an order booked",
-    rows: () => viewLeads.filter(l => txt(l["order booked status"]) === "Booked")
+    label: "Leads with a booked order and Order Date in the selected range",
+    rows: () => viewEventLeads.filter(isOrderedInRange)
   },
   pending: {
     label: "Overdue follow-ups assigned to you",
@@ -2638,7 +2666,7 @@ function renderFilterChips(range, f) {
   if (f.qual)       chips.push(`<span class="chip">Qualification: <b>${escapeHtml(f.qual)}</b></span>`);
   if (f.sourceType) chips.push(`<span class="chip">Source: <b>${escapeHtml(f.sourceType === "__blank" ? "Untagged" : f.sourceType)}</b></span>`);
 
-  chips.push(`<span class="chip chip-muted">${fmtInt(viewLeads.length)} leads · ${fmtInt(viewConsultations.length)} consultations booked</span>`);
+  chips.push(`<span class="chip chip-muted">${fmtInt(viewLeads.length)} leads · ${fmtInt(viewEventLeads.filter(isBookedInRange).length)} consultations booked</span>`);
   wrap.innerHTML = chips.join("");
 }
 

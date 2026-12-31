@@ -203,6 +203,8 @@ function menuSyncSelectedRowsToFirebase() {
   const headerMap = getLeadsHeaderMap(sheet);
   const lastCol = sheet.getLastColumn();
   const fullDataRange = sheet.getRange(actualStartRow, 1, totalToProcess, lastCol).getValues();
+  // Phone numbers are read as shown on screen: a phone cell formatted as a date comes back from getValues() as a date.
+  const shownData = sheet.getRange(actualStartRow, 1, totalToProcess, lastCol).getDisplayValues();
 
   let successCount = 0;
   const updatedDetails = [];
@@ -239,7 +241,7 @@ function menuSyncSelectedRowsToFirebase() {
       leadUniqueId: leadUniqueId,
       leadDate: getColVal(rowVals, "lead date"),
       clientName: clientNameVal,
-      mobileNo: getColVal(rowVals, "mobile no") || getColVal(rowVals, "mobile") || getColVal(rowVals, "phone"),
+      mobileNo: sheetPhone_(shownData[i], headerMap, ["mobile no", "mobile", "phone"]),
       city: getColVal(rowVals, "city"),
       town: getColVal(rowVals, "town"),
       callType: getColVal(rowVals, "call type"),
@@ -266,6 +268,9 @@ function menuSyncSelectedRowsToFirebase() {
       orderDate: getColVal(rowVals, "order date"),
       actor: "sheet_selection_update_fb"
     };
+
+    // Not a usable number: leave the one already in Firebase alone.
+    if (!payload.mobileNo) delete payload.mobileNo;
 
     const emailVal = getColVal(rowVals, "email") || (rowVals[43] ? formatVal(rowVals[43]) : "");
     const queryVal = getColVal(rowVals, "query") || (rowVals[44] ? formatVal(rowVals[44]) : "");
@@ -294,6 +299,22 @@ function menuSyncSelectedRowsToFirebase() {
   } else if (successCount === 0) {
     ui.alert("No valid leads found in the selected rows to update.");
   }
+}
+
+/**
+ * The phone number shown in the first of these columns that has one, or "" if the cell does not hold a phone number
+ * (blank, a date or time, or the 1011970053000 left behind by an earlier date mix-up).
+ */
+function sheetPhone_(shownRow, headerMap, names) {
+  for (let i = 0; i < names.length; i++) {
+    const col = headerMap[names[i]];
+    const text = col ? String(shownRow[col - 1] || "").trim() : "";
+    if (!text) continue;
+    const digits = text.replace(/\D/g, "");
+    const looksLikePhone = /^\+?[\d\s()-]+$/.test(text) && digits.length >= 10 && digits.length <= 15;
+    return looksLikePhone && digits !== "1011970053000" ? text : "";
+  }
+  return "";
 }
 
 /**
@@ -2268,6 +2289,49 @@ function writeTrackingFields_(apiResult, fields) {
   }
 }
 
+function last10Digits_(value) {
+  var digits = String(value == null ? "" : value).replace(/\D/g, "");
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+/** Write a WhatsApp remark into an existing lead's Query. Does not create a second lead. */
+function pushWhatsappRemarkToExistingLead_(phone, remark, index) {
+  var text = String(remark || "").trim();
+  var want = last10Digits_(phone);
+  if (!text || !want || !index) return;
+  for (var i = index.values.length - 1; i >= 1; i--) {
+    if (last10Digits_(index.values[i][index.mobileCol]) !== want) continue;
+    var leadUniqueId = String(index.values[i][index.idCol] || "").trim();
+    if (!leadUniqueId) continue;
+    var current = index.queryCol >= 0 ? String(index.values[i][index.queryCol] || "").trim() : "";
+    if (current === text) return;
+    if (current && !/^(Hot lead|Warm lead|Cold lead)/.test(current)) return;
+    try {
+      crmApiProxy("/gas/updateLeadDetails", "POST", JSON.stringify({
+        leadUniqueId: leadUniqueId,
+        query: text,
+        actor: "whatsapp_remark"
+      }));
+      if (index.queryCol >= 0) index.values[i][index.queryCol] = text;
+    } catch (err) {
+      Logger.log("whatsapp remark failed " + want + ": " + err);
+    }
+    return;
+  }
+}
+
+function loadLeadsPhoneIndex_() {
+  var sheet = getLeadsDataSheet();
+  if (!sheet) return null;
+  var values = sheet.getDataRange().getValues();
+  if (!values.length) return null;
+  var headers = values[0].map(function (h) { return String(h || "").trim().toLowerCase(); });
+  var idCol = headers.indexOf("lead unique id");
+  var mobileCol = headers.indexOf("mobile no");
+  if (idCol < 0 || mobileCol < 0) return null;
+  return { values: values, idCol: idCol, mobileCol: mobileCol, queryCol: headers.indexOf("query") };
+}
+
 function addNewLeadDataFormSheets() {
   ensureLeadsDataHeaders();
   flushTrackingQueue_();
@@ -2478,10 +2542,38 @@ function addNewLeadDataFormSheets() {
 
   // Flexi Funnel Whatsapp add Lead Code
   const flexiFunnelWhatsappSheet = SpreadsheetApp.openById("178whhdEBgxDm1ar0SftrwSKDyO5bWeEk-o2eUCr1p74").getSheetByName("Whatsapp Import Data");
-  const flexifunnelWhatasppLeadData = flexiFunnelWhatsappSheet.getDataRange().getValues().splice(1);
+  const flexiWhatsappValues = flexiFunnelWhatsappSheet.getDataRange().getValues();
+  const whatsappHeaders = flexiWhatsappValues[0] || [];
+  const remarkIdx = whatsappHeaders.findIndex(function (header) {
+    return String(header || "").trim().toLowerCase() === "remark";
+  });
+  const flexifunnelWhatasppLeadData = flexiWhatsappValues.slice(1);
+  const leadsByPhone = loadLeadsPhoneIndex_();
+  // Remarks are pushed to existing leads only for rows added after this code first runs. The first run records the
+  // sheet's last row; rows at or above it (the existing history) are never touched. Reset by deleting the property.
+  const scriptProps = PropertiesService.getScriptProperties();
+  let remarkAfterRow = Number(scriptProps.getProperty("WA_REMARK_PUSH_AFTER_ROW"));
+  if (!remarkAfterRow) {
+    remarkAfterRow = flexiWhatsappValues.length;
+    scriptProps.setProperty("WA_REMARK_PUSH_AFTER_ROW", String(remarkAfterRow));
+  }
 
+  // Several rows can share a phone with different remarks. Only the newest row's remark is pushed to the existing lead,
+  // so two rows can never overwrite each other on every run.
+  const newestRemarkRowByPhone = {};
+  flexifunnelWhatasppLeadData.forEach((lead, index) => {
+    const rowNo = index + 2;
+    const text = remarkIdx >= 0 ? String(lead[remarkIdx] || "").trim() : "";
+    const key = last10Digits_(lead[12] || lead[2]);
+    if (text && key && rowNo > remarkAfterRow) newestRemarkRowByPhone[key] = rowNo;
+  });
+
+  // The remark goes into the shared leadData only while this loop runs; finally clears it even if a row throws.
+  try {
   flexifunnelWhatasppLeadData.forEach((lead, index) => {
     let rowNumber = index + 2;
+    const remark = remarkIdx >= 0 ? String(lead[remarkIdx] || "").trim() : "";
+    leadData["query"] = remark;
     if (lead[13] !== "Sent" && lead[2] !== "") {
 
       leadData["client name"] = lead[1]
@@ -2500,8 +2592,13 @@ function addNewLeadDataFormSheets() {
       writeTrackingFields_(sendLeadToFirebase(leadData), { at: trackingIsRealCampaign_(leadData["CampaignName"]) ? "Paid" : "", au: trackingAdChannel_(leadData["CampaignName"], leadData["CampaignSource"]), av: canonicalFunnelSlug_(lead[11]), aw: "WhatsApp", ax: trackingLandingPage_(lead[11]) });
       flexiFunnelWhatsappSheet.getRange(rowNumber, 14).setValue("Sent");
 
+    } else if (remark && rowNumber > remarkAfterRow && newestRemarkRowByPhone[last10Digits_(lead[12] || lead[2])] === rowNumber) {
+      pushWhatsappRemarkToExistingLead_(lead[12] || lead[2], remark, leadsByPhone);
     }
   })
+  } finally {
+    leadData["query"] = "";
+  }
 
   // Reel To DM System
   const reelToDMSheet = SpreadsheetApp.openById("1AQF_9FrywXnBLnyOd0wt-__80H6qSvsakg23P3aYXew").getSheetByName("Leads");

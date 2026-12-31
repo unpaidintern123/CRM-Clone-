@@ -46,13 +46,18 @@ function retriveLeadData2(filters) {
   const assignedCol = headings.map(h => String(h || "").trim().toLowerCase()).indexOf("assigned to");
   const targetUser = filters && typeof filters === "object" ? String(filters.assignedTo || "").trim() : "";
 
+  // A page may name the columns it reads (filters.columns); every other page still gets all of them.
+  const wanted = filters && Array.isArray(filters.columns) ? filters.columns : null;
+  const keep = headings.map(h => !wanted ||
+    wanted.indexOf(String(h).replace(/\s+/g, " ").trim().toLowerCase()) !== -1);
+
   leadData.forEach((lead) => {
     if (targetUser && assignedCol !== -1 && String(lead[assignedCol] || "").trim() !== targetUser) {
       return;
     }
     let obj = {};
     headings.forEach((heading, index) => {
-      obj[heading.toLowerCase()] = lead[index];
+      if (keep[index]) obj[heading.toLowerCase()] = lead[index];
     });
     leadDataBase.push(obj);
   });
